@@ -1,13 +1,17 @@
 {
-  "name": "LPictureDesigner",
+  "name": "lpicturedesigner",
   "version": "1.0.0",
-  "description": "",
-  "main": "index.js",
-  "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
-  },
-  "keywords": [],
-  "author": "",
+  "private": true,
+  "description": "LLM 驱动的图片海报设计工具",
   "license": "ISC",
-  "packageManager": "pnpm@10.30.2"
+  "packageManager": "pnpm@10.30.2",
+  "scripts": {
+    "dev": "pnpm mvp",
+    "build": "pnpm -r build",
+    "check": "pnpm -r typecheck && pnpm build",
+    "png": "node packages/html-to-png/src/cli.ts",
+    "test:png": "pnpm --filter @lpicturedesigner/html-to-png test",
+    "mvp": "pnpm build && node packages/html-to-png/src/server.ts",
+    "test:mvp": "node packages/html-to-png/test/mvp.mjs"
+  }
 }

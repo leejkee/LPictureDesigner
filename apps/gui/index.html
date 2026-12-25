@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>LPictureDesigner</title>
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <header>
+      <svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#126958"/><path d="M5 24l8-14 5 9 3-5 6 10Z" fill="#fff"/><circle cx="22" cy="9" r="3" fill="#ffd396"/></svg>
+      <strong>LPictureDesigner</strong>
+      <button id="export" disabled><svg viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg>导出</button>
+    </header>
+    <main>
+      <section id="editor">
+        <div class="bar">
+          <button id="toggle" aria-expanded="true" aria-controls="input">
+            <svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg>HTML
+          </button>
+          <span id="saved"></span>
+          <button id="save">保存</button>
+        </div>
+        <textarea id="input" aria-label="HTML 内容" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="在这里粘贴 HTML…"></textarea>
+      </section>
+      <section id="canvas" aria-label="预览">
+        <div class="bar">预览<small>1080 × 1440 px</small></div>
+        <div id="stage"><span id="hint">等待输入 HTML</span></div>
+      </section>
+    </main>
+    <footer><span id="status" role="status"></span><span>PNG</span></footer>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

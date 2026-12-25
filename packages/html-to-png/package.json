@@ -1,0 +1,21 @@
+{
+  "name": "@lpicturedesigner/html-to-png",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./chromium": "./src/chromium.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "node --test test/*.test.mjs"
+  },
+  "dependencies": {
+    "playwright-core": "^1.56.0"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "pngjs": "^7.0.0",
+    "typescript": "~5.9.3"
+  }
+}

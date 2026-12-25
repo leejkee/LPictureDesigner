@@ -1,0 +1,76 @@
+name: Android CI
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*-test.*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm check
+      - run: pnpm test:png
+        env:
+          LPD_BROWSER: /usr/bin/google-chrome
+      - run: pnpm test:mvp
+        env:
+          LPD_BROWSER: /usr/bin/google-chrome
+
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Build Android debug APK
+        working-directory: native/android
+        run: ./gradlew --no-daemon assembleDebug
+      - name: Verify signature and package APK
+        run: |
+          cp native/android/build/outputs/apk/debug/*.apk LPictureDesigner-debug.apk
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose LPictureDesigner-debug.apk
+          sha256sum LPictureDesigner-debug.apk > LPictureDesigner-debug.apk.sha256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-debug
+          path: LPictureDesigner-debug.apk*
+          if-no-files-found: error
+
+  publish:
+    needs: [check, android]
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: android-debug
+      - name: Publish Android test build
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          sha256sum -c LPictureDesigner-debug.apk.sha256
+          gh release create "$GITHUB_REF_NAME" LPictureDesigner-debug.apk LPictureDesigner-debug.apk.sha256 \
+            --verify-tag --prerelease --title "Android $GITHUB_REF_NAME" \
+            --notes 'Android 12 及以上测试包。下载 APK 和对应标签的源码，在电脑上运行 pnpm install --frozen-lockfile 和 pnpm mvp，再通过 USB 执行 adb reverse tcp:4173 tcp:4173。调试签名可能变化，若提示签名冲突，请卸载旧测试包后安装。'

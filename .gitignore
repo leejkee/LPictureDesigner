@@ -1,0 +1,60 @@
+# pnpm, TypeScript and web tooling
+node_modules/
+.pnpm-store/
+dist/
+.vite/
+coverage/
+*.tsbuildinfo
+*.log
+
+# Local configuration and signing keys
+.env
+.env.*
+!.env.example
+!.env.*.example
+local.properties
+keystore.properties
+*.jks
+*.keystore
+*.pfx
+
+# Local SQLite files (keep SQL migrations)
+*.sqlite
+*.sqlite3
+*.db
+*.db-journal
+*.sqlite*-journal
+*.db-wal
+*.db-shm
+*.sqlite*-wal
+*.sqlite*-shm
+
+# CMake and Visual Studio
+build/
+out/
+cmake-build-*/
+CMakeFiles/
+CMakeCache.txt
+CMakeUserPresets.json
+cmake_install.cmake
+.vs/
+*.vcxproj.user
+
+# Gradle and Android Studio
+.gradle/
+.kotlin/
+.cxx/
+.externalNativeBuild/
+*.iml
+*.apk
+*.aab
+
+# Editors and OS metadata
+.idea/
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+*.swp
+.DS_Store
+Thumbs.db
+Desktop.ini
