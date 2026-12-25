@@ -5,10 +5,10 @@
 - 宿主通过 DOM 和 CSS 自定义属性调整预览文档的内容与样式。
 
 ### Design Document
-- 设计文档由静态 HTML、CSS、SVG 和本地资源组成，不依赖脚本。
+- 默认设计文档由静态 HTML、CSS、SVG 和本地资源组成，不依赖脚本。
 - 可访问 DOM 的 HTML 预览通过 iframe 的 srcdoc 加载，禁止将文档直接插入宿主 DOM。
-- sandbox 仅保留 allow-same-origin 供宿主访问 DOM，禁止启用 allow-scripts。
-- 导出时同样禁止执行设计文档中的脚本。
+- 默认禁用脚本。FR-006 实验模式使用独立的 sandbox iframe，仅开启 allow-scripts，禁止 allow-same-origin，内层通过内容安全策略限制资源。宿主只接收有界的布局高度与完成状态。
+- Android 实验渲染在独立进程的非导出服务内执行。输入和 PNG 使用临时共享内存，阻塞或崩溃后释放任务。
 
 ### Application
 - TypeScript
@@ -66,5 +66,5 @@
 
 - GUI 由 Vite 构建，Gradle 将产物打入 APK。宿主只从包内加载受信任的界面，应用不申请网络或存储权限。
 - TypeScript 应用层负责草稿、内存快照、渲染顺序与状态。通过 ImageRenderer 接口调用 Android TypeScript 适配器。浏览器开发时可切换为原有 HTTP 适配器。
-- Kotlin 宿主负责消息桥和内存 PNG 传输。独立 Gradle 库 `:renderer` 生成 AAR，在单独的 WebView 里渲染 HTML，不开放脚本、宿主桥、文件和网络访问。
+- Kotlin 宿主负责消息桥和内存 PNG 传输。独立 Gradle 库 `:renderer` 生成 AAR，在单独的 WebView 里渲染 HTML，不开放宿主桥、文件和网络访问。
 - 设计画布固定为 1080 × 1440。等待可见帧后截取 Bitmap，在工作线程编码 PNG。只向 GUI 返回 PNG，模拟导出只更新状态。

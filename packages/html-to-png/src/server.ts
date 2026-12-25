@@ -43,7 +43,9 @@ const server = createServer(async (req, res) => {
     }
     const html = Buffer.concat(chunks).toString('utf8')
     if (!html.trim()) return res.writeHead(400).end()
-    const png = await renderer.renderHtml(html, { width: 1080, height: 1440 })
+    const png = await renderer.renderHtml(html, {
+      width: 1080, height: 1440, scripts: req.headers['x-experimental-js'] === '1',
+    })
     res.writeHead(200, { 'Content-Type': 'image/png' }).end(png)
   } catch {
     res.writeHead(422).end()

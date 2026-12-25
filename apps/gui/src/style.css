@@ -21,7 +21,9 @@ main { flex: 1; display: flex; flex-direction: column; min-height: 0; overflow: 
 #toggle { padding: 0; color: inherit; }
 #toggle[aria-expanded=false] svg { transform: rotate(-90deg); }
 #saved, small, footer { font-size: 12px; font-weight: 400; color: #586c68; }
-#save { margin-left: auto; padding: 0 6px; }
+.scripts { display: flex; margin-left: auto; min-height: 44px; align-items: center; font-size: 13px; white-space: nowrap; }
+.scripts input { accent-color: #126958; width: 17px; height: 17px; }
+#save { padding: 0 6px; }
 textarea {
   width: 100%; height: clamp(88px, 18vh, 215px); padding: 12px; margin-bottom: 12px;
   vertical-align: top; resize: none; border: 1px solid #d7e2df; border-radius: 10px;

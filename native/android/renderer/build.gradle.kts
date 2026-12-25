@@ -6,6 +6,7 @@ plugins {
 android {
     namespace = "dev.leejkee.renderer"
     compileSdk = 35
+    sourceSets["main"].assets.srcDir("../../../packages/html-to-png/sandbox")
     defaultConfig { minSdk = 31 }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17

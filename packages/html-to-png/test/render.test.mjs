@@ -52,3 +52,36 @@ test('a symlink cannot load files outside the design directory', { skip: process
   await symlink(import.meta.dirname + '/../package.json', join(dir, 'outside.css'))
   await assert.rejects(chromiumRenderer.renderToPng(input), /outside.css/)
 })
+
+test('experimental scripts can draw but cannot access parent or storage; long content fits', async t => {
+  const dir = await mkdtemp(join(tmpdir(), 'dynamic-'))
+  t.after(() => rm(dir, { recursive: true, force: true }))
+  const input = join(dir, 'poster.html')
+  const options = { scripts: true, width: 120, height: 100 }
+  await writeFile(input, `<!doctype html><body style="margin:0"><canvas width="120" height="300" style="display:block"></canvas>
+    <script>
+      let isolated = 0
+      try { parent.document.title } catch { isolated++ }
+      try { localStorage.setItem("a","b") } catch { isolated++ }
+      if (isolated === 2) {
+        const ctx = document.querySelector('canvas').getContext('2d')
+        ctx.fillStyle = 'red'
+        ctx.fillRect(0, 240, 120, 60)
+      }
+    </script>`)
+  const png = PNG.sync.read(await chromiumRenderer.renderToPng(input, options))
+  const index = (90 * png.width + 60) * 4
+  assert.deepEqual([...png.data.subarray(index, index + 4)], [255, 0, 0, 255])
+  await writeFile(input, '<script src="https://example.invalid/script.js"></script>')
+  await assert.rejects(chromiumRenderer.renderToPng(input, options), /脚本/)
+})
+
+test('a stalled script times out and the next render succeeds', async t => {
+  const dir = await mkdtemp(join(tmpdir(), 'timeout-'))
+  t.after(() => rm(dir, { recursive: true, force: true }))
+  const input = join(dir, 'poster.html')
+  await writeFile(input, '<script>while(true){}</script>')
+  await assert.rejects(chromiumRenderer.renderToPng(input, { scripts: true }), /超时/)
+  await writeFile(input, '<body>ok</body>')
+  assert.ok((await chromiumRenderer.renderToPng(input, { scripts: true })).length)
+})

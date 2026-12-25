@@ -1,6 +1,7 @@
 import { existsSync } from 'node:fs'
-import { realpath, stat } from 'node:fs/promises'
+import { readFile, realpath, stat } from 'node:fs/promises'
 import { basename, dirname, extname, isAbsolute, relative, resolve, sep } from 'node:path'
+import { renderScript } from './script.ts'
 import { chromium, type Browser } from 'playwright-core'
 import { validateSize, type ImageRenderer, type PngOptions } from './index.ts'
 
@@ -28,6 +29,7 @@ export const chromiumRenderer: ImageRenderer = {
     if (!/^\.html?$/i.test(extname(input)) || !(await stat(input)).isFile()) {
       throw new Error('输入必须是 HTML 文件')
     }
+    if (options.scripts) return renderScript(await readFile(input, 'utf8'), options, browserOptions())
     return render({ path: input }, options)
   },
 }
@@ -35,7 +37,9 @@ export const chromiumRenderer: ImageRenderer = {
 export async function createMemoryRenderer() {
   const browser = await chromium.launch(browserOptions())
   return {
-    renderHtml: (html: string, options: PngOptions = {}) => render({ html }, options, browser),
+    renderHtml: (html: string, options: PngOptions = {}) => options.scripts
+      ? renderScript(html, options, browserOptions())
+      : render({ html }, options, browser),
     close: () => browser.close(),
   }
 }

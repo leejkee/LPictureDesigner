@@ -5,6 +5,7 @@ export interface PngOptions {
   scale?: number
   transparent?: boolean
   fullPage?: boolean
+  scripts?: boolean
 }
 
 export interface ImageRenderer<Source = string, Options = PngOptions> {

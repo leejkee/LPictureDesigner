@@ -6,6 +6,7 @@ import android.view.WindowInsets
 import android.webkit.*
 import android.widget.FrameLayout
 import dev.leejkee.renderer.HtmlRenderer
+import dev.leejkee.renderer.ScriptClient
 import java.io.IOException
 import java.util.concurrent.atomic.AtomicReference
 
@@ -15,18 +16,20 @@ private val assetPath = Regex("assets/[a-zA-Z0-9_-]+\\.(js|css)")
 class MainActivity : Activity() {
     internal lateinit var gui: WebView
     private lateinit var renderer: HtmlRenderer
+    private val scripts = ScriptClient(this)
     private val result = AtomicReference<Pair<Int, ByteArray>?>(null)
 
     private inner class Bridge {
         @JavascriptInterface
-        fun render(id: Int, html: String) {
+        fun render(id: Int, html: String, allowScripts: Boolean) {
             runOnUiThread {
                 if (isFinishing || isDestroyed) return@runOnUiThread
                 result.set(null)
-                renderer.render(html) { bytes ->
+                val done: (ByteArray?) -> Unit = { bytes ->
                     if (bytes != null) result.set(id to bytes)
                     gui.evaluateJavascript("window.onPngReady?.($id,${bytes != null})", null)
                 }
+                if (allowScripts) scripts.render(html, done) else renderer.render(html, complete = done)
             }
         }
     }
@@ -89,6 +92,7 @@ class MainActivity : Activity() {
     }
 
     override fun onDestroy() {
+        scripts.close()
         renderer.close()
         result.set(null)
         (gui.parent as FrameLayout).removeView(gui)

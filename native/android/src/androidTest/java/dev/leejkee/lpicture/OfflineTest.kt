@@ -66,6 +66,42 @@ class OfflineTest {
             assertEquals("true", js("document.querySelector('textarea').hidden"))
             js("document.querySelector('#export').click()")
             assertEquals("\"导出成功\"", js("document.querySelector('#status').textContent"))
+
+            fun input(html: String) {
+                js("document.querySelector('textarea').value = " + org.json.JSONObject.quote(html) +
+                    ";document.querySelector('textarea').dispatchEvent(new Event('input'))")
+            }
+            js("document.querySelector('#scripts').click()")
+            waitForPreview()
+            input("""
+              <!doctype html><body style="margin:0"><canvas width="1080" height="2880" style="display:block"></canvas>
+              <script>
+                let denied = 0
+                try { parent.document.title } catch { denied++ }
+                try { localStorage.setItem('x','1') } catch { denied++ }
+                if (denied === 2 && !window.LPictureAndroid) {
+                  const pen = document.querySelector('canvas').getContext('2d')
+                  pen.fillStyle = 'red'
+                  pen.fillRect(0, 2220, 1080, 660)
+                }
+              </script>
+            """.trimIndent())
+            waitForPreview()
+            assertEquals("[255,0,0,255]", js("""
+              (() => {
+                const ctx = document.createElement('canvas').getContext('2d')
+                ctx.drawImage(document.querySelector('#stage img'), -540, -1300)
+                return [...ctx.getImageData(0,0,1,1).data]
+              })()
+            """.trimIndent()))
+            input("<script>while(true){}</script>")
+            var attempts = 0
+            while (js("document.querySelector('#status').textContent") != "\"渲染失败\"") {
+                if (++attempts > 90) error("Script timeout did not recover")
+                Thread.sleep(250)
+            }
+            input("<body>recovered</body>")
+            waitForPreview()
         }
     }
 }

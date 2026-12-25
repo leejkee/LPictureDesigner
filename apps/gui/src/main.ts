@@ -2,6 +2,9 @@ import { renderer } from './platform'
 import example from './example.html?raw'
 
 const input = document.querySelector<HTMLTextAreaElement>('#input')!
+const scripts = document.querySelector<HTMLInputElement>('#scripts')!
+scripts.checked = false
+scripts.addEventListener('change', edit)
 const save = document.querySelector<HTMLButtonElement>('#save')!
 const toggle = document.querySelector<HTMLButtonElement>('#toggle')!
 const exportButton = document.querySelector<HTMLButtonElement>('#export')!
@@ -51,7 +54,7 @@ async function renderLatest() {
   const timer = setTimeout(() => controller.abort(), 35000)
   let url: string | undefined
   try {
-    const png = await renderer.renderToPng({ html: input.value }, { signal: controller.signal })
+    const png = await renderer.renderToPng({ html: input.value, scripts: scripts.checked }, { signal: controller.signal })
     url = URL.createObjectURL(new Blob([new Uint8Array(png)], { type: 'image/png' }))
     const image = new Image()
     image.alt = 'PNG 预览'
@@ -67,7 +70,7 @@ async function renderLatest() {
     if (current !== revision) return
     status.dataset.error = error instanceof Error ? error.message : "Unknown"
     hint.textContent = error instanceof Error && error.message === '413'
-      ? 'HTML 超过 8 MB' : '请检查 HTML 和内嵌资源'
+      ? 'HTML 超过 8 MB' : scripts.checked ? '请检查脚本、资源或执行时间' : '请检查 HTML 和内嵌资源'
     setStatus('error', '渲染失败')
   } finally {
     clearTimeout(timer)

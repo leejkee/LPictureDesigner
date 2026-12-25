@@ -2,7 +2,7 @@ import { writeFile } from 'node:fs/promises'
 import { parseArgs } from 'node:util'
 import { chromiumRenderer } from './chromium.ts'
 
-const usage = 'pnpm png input.html output.png [--width 1280] [--height 720] [--scale 1] [--transparent] [--full-page] [--force]'
+const usage = 'pnpm png input.html output.png [--width 1280] [--height 720] [--scale 1] [--transparent] [--full-page | --experimental-js] [--force]'
 
 async function main() {
   const { values, positionals } = parseArgs({
@@ -10,6 +10,7 @@ async function main() {
     options: {
       width: { type: 'string' }, height: { type: 'string' }, scale: { type: 'string' },
       transparent: { type: 'boolean' }, 'full-page': { type: 'boolean' },
+      'experimental-js': { type: 'boolean' },
       force: { type: 'boolean' }, help: { type: 'boolean', short: 'h' },
     },
   })
@@ -21,6 +22,7 @@ async function main() {
     height: values.height === undefined ? undefined : Number(values.height),
     scale: values.scale === undefined ? undefined : Number(values.scale),
     transparent: values.transparent,
+    scripts: values['experimental-js'],
     fullPage: values['full-page'],
   })
   await writeFile(output, png, { flag: values.force ? 'w' : 'wx' })

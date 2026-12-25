@@ -19,7 +19,7 @@ class HtmlRenderer(private val host: FrameLayout) : AutoCloseable {
     private var active: WebView? = null
     private var closed = false
 
-    fun render(html: String, complete: (ByteArray?) -> Unit) {
+    fun render(html: String, scripts: Boolean = false, complete: (ByteArray?) -> Unit) {
         if (closed || active != null || html.isBlank() || html.toByteArray().size > 8 * 1024 * 1024) {
             complete(null)
             return
@@ -36,7 +36,9 @@ class HtmlRenderer(private val host: FrameLayout) : AutoCloseable {
         main.postDelayed({ finish(null) }, view, 30000)
         view.apply {
             settings.apply {
-                javaScriptEnabled = false
+                javaScriptEnabled = scripts
+                domStorageEnabled = false
+                setGeolocationEnabled(false)
                 allowFileAccess = false
                 allowContentAccess = false
                 blockNetworkLoads = true
@@ -62,7 +64,27 @@ class HtmlRenderer(private val host: FrameLayout) : AutoCloseable {
                     main.post { finish(null) }
                 }
 
+                override fun onRenderProcessGone(v: WebView, detail: RenderProcessGoneDetail): Boolean {
+                    finish(null)
+                    return true
+                }
+
                 override fun onPageFinished(v: WebView, url: String) {
+                    if (!scripts) return capture(v)
+                    fun poll() {
+                        if (active !== view || capturing) return
+                        v.evaluateJavascript("document.documentElement.dataset.render") { state ->
+                            when (state) {
+                                "\"ready\"" -> capture(v)
+                                "\"failed\"" -> finish(null)
+                                else -> main.postDelayed({ poll() }, view, 50)
+                            }
+                        }
+                    }
+                    poll()
+                }
+
+                private fun capture(v: WebView) {
                     if (active !== view || capturing) return
                     capturing = true
                     v.postVisualStateCallback(0, object : WebView.VisualStateCallback() {
@@ -88,7 +110,10 @@ class HtmlRenderer(private val host: FrameLayout) : AutoCloseable {
         host.addView(view, 0, FrameLayout.LayoutParams(1080, 1440))
         // The outer viewport controls device scaling. A document's own viewport
         // metadata cannot alter the dimensions of the sandboxed child frame.
-        val shell = """
+        val shell = if (scripts) {
+            host.context.assets.open("frame.html").bufferedReader().use { it.readText() }
+                .replace("{{SOURCE}}", TextUtils.htmlEncode(html))
+        } else """
             <!doctype html>
             <meta name="viewport" content="width=1080">
             <style>body{margin:0}iframe{display:block;border:0}</style>

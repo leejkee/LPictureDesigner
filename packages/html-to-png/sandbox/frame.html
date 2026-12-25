@@ -1,0 +1,77 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=1080">
+<style>
+  body { margin: 0; overflow: hidden }
+  iframe { display: block; border: 0; transform-origin: top center }
+</style>
+<textarea hidden id="source">{{SOURCE}}</textarea>
+<script>
+(() => {
+  const frame = document.createElement('iframe')
+  frame.sandbox = 'allow-scripts'
+  frame.width = innerWidth
+  frame.height = innerHeight
+  const mark = value => document.documentElement.dataset.render = value
+  let resizing = false
+  window.addEventListener('message', event => {
+    if (event.source !== frame.contentWindow || event.origin !== 'null') return
+    const h = event.data
+    if (h === -1) return mark('failed')
+    if (resizing) {
+      if (h === 'painted') {
+        requestAnimationFrame(() => requestAnimationFrame(() => mark('ready')))
+      }
+      return
+    }
+    if (!Number.isInteger(h)) return
+    if (h < 1 || h > 16384) return mark('failed')
+    resizing = true
+    if (h > innerHeight) {
+      frame.height = h
+      frame.style.transform = 'scale(' + innerHeight / h + ')'
+    }
+    frame.contentWindow.postMessage({ targetHeight: Number(frame.height) }, '*')
+  })
+
+  // The child has an opaque origin. Only send a scalar layout measurement.
+  function measure() {
+    const fail = () => parent.postMessage(-1, '*')
+    addEventListener('message', event => {
+      if (event.source !== parent || !event.data?.targetHeight) return
+      let frames = 0
+      function painted() {
+        if (Math.abs(innerHeight - event.data.targetHeight) <= 1 && ++frames >= 3) {
+          parent.postMessage('painted', '*')
+        } else requestAnimationFrame(painted)
+      }
+      requestAnimationFrame(painted)
+    })
+    addEventListener('error', fail)
+    addEventListener('unhandledrejection', fail)
+    addEventListener('securitypolicyviolation', fail)
+    addEventListener('load', async () => {
+      try {
+        let previous = 0, stable = 0
+        while (stable < 3) {
+          await new Promise(resolve => setTimeout(resolve, 50))
+          await Promise.all(Array.from(document.images, img => img.decode()))
+          await document.fonts.ready
+          const height = document.documentElement.scrollHeight
+          stable = height === previous ? stable + 1 : 0
+          previous = height
+        }
+        parent.postMessage(previous, '*')
+      } catch { fail() }
+    }, { once: true })
+  }
+
+  const policy = "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; font-src data:; base-uri 'none'; form-action 'none'"
+  const source = document.getElementById('source')
+  const html = source.value.replace(/^\s*<!doctype html\s*>/i, '')
+  source.remove()
+  frame.srcdoc = '<!doctype html><meta http-equiv="Content-Security-Policy" content="' + policy +
+    '"><script>(' + measure.toString() + ')()<\/script>' + html
+  document.body.append(frame)
+})()
+</script>
