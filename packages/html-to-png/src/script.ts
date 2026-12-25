@@ -14,6 +14,7 @@ export async function renderScript(html: string, options: PngOptions, launch: La
     ...launch,
     args: ['--disable-background-networking', '--force-webrtc-ip-handling-policy=disable_non_proxied_udp'],
   })
+  let phase = '启动'
   let timedOut = false
   const timer = setTimeout(() => {
     timedOut = true
@@ -35,15 +36,25 @@ export async function renderScript(html: string, options: PngOptions, launch: La
         headers: { 'Content-Security-Policy': "frame-src 'self'; base-uri 'none'; form-action 'none'" },
       })
     })
+    phase = '加载文档'
     await page.goto(entry)
+    phase = '等待布局'
+    if (options.fullPage) {
+      await page.waitForFunction(() => document.documentElement.dataset.height || document.documentElement.dataset.render)
+      phase = '等待绘制'
+    }
     const result = await page.waitForFunction(() => document.documentElement.dataset.render)
     if (await result.jsonValue() !== 'ready') throw new Error('脚本、内嵌资源或布局无效')
     const outputHeight = options.fullPage ? await page.evaluate(() => Number(document.documentElement.dataset.height)) : height
     validateSize(width, outputHeight, scale)
-    return await page.screenshot({ type: 'png', omitBackground: options.transparent,
-      fullPage: true, clip: { x: 0, y: 0, width, height: outputHeight } })
+    // The child already has its final dimensions. Grow only the outer viewport,
+    // leaving the document isolated and avoiding a second full-page layout.
+    phase = '调整视口'
+    if (outputHeight !== height) await page.setViewportSize({ width, height: outputHeight })
+    phase = '截取 PNG'
+    return await page.screenshot({ type: 'png', omitBackground: options.transparent })
   } catch (error) {
-    if (timedOut) throw new Error('脚本渲染超时')
+    if (timedOut) throw new Error('脚本渲染超时（' + phase + '）')
     throw error
   } finally {
     clearTimeout(timer)
