@@ -53,7 +53,7 @@ class OfflineTest {
                   const ctx = canvas.getContext('2d')
                   ctx.drawImage(img, 0, 0)
                   const row = ctx.getImageData(0,1400,1080,1).data
-                  return [canvas.width,canvas.height,row.findIndex((v,i)=>i%4===0 && v!==255)/4,...row.slice(538*4,539*4),...row.slice(541*4,542*4)]
+                  return [canvas.width,canvas.height,row.findIndex((v,i)=>i%4===0 && v!==255)/4,...row.slice(270*4,271*4),...row.slice(810*4,811*4)]
                 })()
             """.trimIndent())
             val row = JSONArray(pixels)
@@ -61,6 +61,7 @@ class OfflineTest {
             assertEquals(1440, row.getInt(1))
             // WebView 91 at fractional display density rasterizes the midpoint at x=541.
             assertTrue("Unexpected 50vw edge: $pixels", row.getInt(2) in 539..541)
+            // Check solid colors inside both regions, away from antialiased boundary pixels.
             assertEquals(listOf(255, 0, 0, 255, 18, 52, 86, 255), (3..10).map { row.getInt(it) })
             assertEquals("true", js("document.querySelector('textarea').hidden"))
             js("document.querySelector('#export').click()")
