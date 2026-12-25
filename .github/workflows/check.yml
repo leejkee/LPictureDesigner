@@ -97,4 +97,4 @@ jobs:
           sha256sum -c LPictureDesigner-debug.apk.sha256
           gh release create "$GITHUB_REF_NAME" LPictureDesigner-debug.apk LPictureDesigner-debug.apk.sha256 \
             --verify-tag --prerelease --title "Android $GITHUB_REF_NAME" \
-            --notes 'Android 12 及以上测试包。下载 APK 即可离线预览，无需电脑、USB 或网络。保存仅在内存中生效，导出按钮仅提示成功。调试签名可能变化，若提示签名冲突，请卸载旧测试包后安装。'
+            --notes 'Android 12 及以上测试包。下载 APK 即可离线预览，无需电脑、USB 或网络。Android 12 模拟器上观察到 50vw 边界有 1 像素偏差。保存仅在内存中生效，导出按钮仅提示成功。调试签名可能变化，若提示签名冲突，请卸载旧测试包后安装。'
