@@ -28,7 +28,7 @@ class OfflineTest {
                 repeat(120) {
                     status = js("document.querySelector('#status')?.textContent")
                     if (status == "\"渲染完成\"") return
-                    if (status == "\"渲染失败\"") error("Rendering failed")
+                    if (status == "\"渲染失败\"") error("Rendering failed: " + js("document.querySelector('#status').dataset.error"))
                     Thread.sleep(250)
                 }
                 error("Preview timeout: $status " + js("document.title + document.body?.innerText.slice(0,120)"))

@@ -65,6 +65,7 @@ async function renderLatest() {
     setStatus('ready', '渲染完成')
   } catch (error) {
     if (current !== revision) return
+    status.dataset.error = error instanceof Error ? error.message : "Unknown"
     hint.textContent = error instanceof Error && error.message === '413'
       ? 'HTML 超过 8 MB' : '请检查 HTML 和内嵌资源'
     setStatus('error', '渲染失败')
@@ -77,6 +78,7 @@ async function renderLatest() {
 }
 
 function edit() {
+  delete status.dataset.error
   revision++
   updateSaveState()
   if (preview) {

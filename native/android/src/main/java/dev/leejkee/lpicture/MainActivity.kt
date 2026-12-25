@@ -25,7 +25,7 @@ class MainActivity : Activity() {
                 result.set(null)
                 renderer.render(html) { bytes ->
                     if (bytes != null) result.set(id to bytes)
-                    gui.evaluateJavascript("window.onPngReady($id,${bytes != null})", null)
+                    gui.evaluateJavascript("window.onPngReady?.($id,${bytes != null})", null)
                 }
             }
         }

@@ -32,7 +32,7 @@ export function androidRenderer(bridge: AndroidBridge): PreviewRenderer {
           }
           bridge.render(id, html)
         })
-        const response = await fetch('/png/' + id, { signal })
+        const response = await fetch('/png/' + id, { signal }).catch(() => { throw new Error('PNG transfer failed') })
         if (!response.ok) throw new Error('PNG unavailable')
         return new Uint8Array(await response.arrayBuffer())
       } finally {

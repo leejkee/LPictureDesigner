@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.os.Handler
 import android.os.Looper
+import android.util.Log
 import android.view.View
 import android.webkit.*
 import android.widget.FrameLayout
@@ -54,6 +55,8 @@ class HtmlRenderer(private val host: FrameLayout) : AutoCloseable {
                 override fun shouldOverrideUrlLoading(v: WebView, request: WebResourceRequest) = true
 
                 override fun onReceivedError(v: WebView, request: WebResourceRequest, error: WebResourceError) {
+                    if (!request.isForMainFrame && request.url.path == "/favicon.ico") return
+                    Log.w("HtmlRenderer", "Load failure code=${error.errorCode} main=${request.isForMainFrame}")
                     main.post { finish(null) }
                 }
 
