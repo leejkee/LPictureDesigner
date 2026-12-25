@@ -22,7 +22,7 @@ export async function renderScript(html: string, options: PngOptions, launch: La
   }, 10000)
   try {
     const page = await browser.newPage({
-      viewport: { width, height }, deviceScaleFactor: scale, offline: true,
+      viewport: { width, height }, deviceScaleFactor: 1, offline: true,
       serviceWorkers: 'block', acceptDownloads: false,
     })
     const entry = 'https://preview.invalid/index.html'
@@ -54,20 +54,22 @@ export async function renderScript(html: string, options: PngOptions, launch: La
       phase = '等待绘制'
       await page.waitForFunction(h => innerHeight === h, outputHeight)
     }
-    const result = await page.waitForFunction(() => document.documentElement.dataset.render, null, {
-      timeout: options.fullPage ? 4000 : 10000, polling: 50,
-    }).catch(async error => {
-      if (timedOut) throw error
-      const outer = await page.evaluate(() => document.querySelector('iframe')?.offsetHeight)
-      const child = await page.frames()[1]?.evaluate(() => [innerWidth, innerHeight, document.documentElement.scrollHeight])
-      throw new Error('绘制确认超时 ' + JSON.stringify({ outer, child, outputHeight }))
-    })
+    const result = await page.waitForFunction(() => document.documentElement.dataset.render)
     if (await result.jsonValue() !== 'ready') throw new Error('脚本、内嵌资源或布局无效')
     phase = '截取 PNG'
-    const png = await page.screenshot({
-      type: 'png', omitBackground: options.transparent,
-      ...(options.fullPage && { fullPage: true, clip: { x: 0, y: 0, width, height: outputHeight } }),
+    // Emulated deviceScaleFactor can halve the viewport of a cross-process
+    // sandbox frame. Apply density to Chromium's compositor clip instead.
+    const session = await page.context().newCDPSession(page)
+    if (options.transparent) {
+      await session.send('Emulation.setDefaultBackgroundColorOverride', {
+        color: { r: 0, g: 0, b: 0, a: 0 },
+      })
+    }
+    const { data } = await session.send('Page.captureScreenshot', {
+      format: 'png', fromSurface: true, captureBeyondViewport: true,
+      clip: { x: 0, y: 0, width, height: outputHeight, scale },
     })
+    const png = Buffer.from(data, 'base64')
     if (png.readUInt32BE(16) !== width * scale || png.readUInt32BE(20) !== outputHeight * scale)
       throw new Error('PNG 尺寸与画布不一致')
     return png
