@@ -53,23 +53,20 @@ export async function renderScript(html: string, options: PngOptions, launch: La
       await page.setViewportSize({ width, height: outputHeight })
       phase = '等待绘制'
       await page.waitForFunction(h => innerHeight === h, outputHeight)
-      const ready = await page.evaluate(async expected => {
-        const frame = document.querySelector('iframe')!
-        for (let i = 0; i < 5; i++) {
-          await new Promise(requestAnimationFrame)
-          if (frame.offsetHeight !== expected || document.documentElement.dataset.render === 'failed') return false
-        }
-        return true
-      }, outputHeight)
-      if (!ready) throw new Error('脚本绘制失败或长图尺寸不一致')
-    } else {
-      const result = await page.waitForFunction(() => document.documentElement.dataset.render)
-      if (await result.jsonValue() !== 'ready') throw new Error('脚本、内嵌资源或布局无效')
     }
+    const result = await page.waitForFunction(() => document.documentElement.dataset.render, null, {
+      timeout: options.fullPage ? 4000 : 10000, polling: 50,
+    }).catch(async error => {
+      if (timedOut) throw error
+      const outer = await page.evaluate(() => document.querySelector('iframe')?.offsetHeight)
+      const child = await page.frames()[1]?.evaluate(() => [innerWidth, innerHeight, document.documentElement.scrollHeight])
+      throw new Error('绘制确认超时 ' + JSON.stringify({ outer, child, outputHeight }))
+    })
+    if (await result.jsonValue() !== 'ready') throw new Error('脚本、内嵌资源或布局无效')
     phase = '截取 PNG'
     const png = await page.screenshot({
       type: 'png', omitBackground: options.transparent,
-      fullPage: true, clip: { x: 0, y: 0, width, height: outputHeight },
+      ...(options.fullPage && { fullPage: true, clip: { x: 0, y: 0, width, height: outputHeight } }),
     })
     if (png.readUInt32BE(16) !== width * scale || png.readUInt32BE(20) !== outputHeight * scale)
       throw new Error('PNG 尺寸与画布不一致')
