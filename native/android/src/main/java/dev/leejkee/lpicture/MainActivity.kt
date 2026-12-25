@@ -1,27 +1,118 @@
 package dev.leejkee.lpicture
 
 import android.app.Activity
+import android.content.Intent
 import android.os.Bundle
+import dev.leejkee.storage.DocumentStorage
 import android.view.WindowInsets
 import android.webkit.*
 import android.widget.FrameLayout
 import dev.leejkee.renderer.HtmlRenderer
 import dev.leejkee.renderer.ScriptClient
 import java.io.IOException
+import java.util.concurrent.Executors
+import org.json.JSONObject
+import dev.leejkee.storage.Workspace
+import dev.leejkee.renderer.RenderSize
 import java.util.concurrent.atomic.AtomicReference
 
+private const val EXPORT_PNG = 100
 private const val HOME = "https://appassets.androidplatform.net/"
 private val assetPath = Regex("assets/[a-zA-Z0-9_-]+\\.(js|css)")
 
 class MainActivity : Activity() {
     internal lateinit var gui: WebView
     private lateinit var renderer: HtmlRenderer
+    private lateinit var storage: DocumentStorage
+    private var exporting: ByteArray? = null
     private val scripts = ScriptClient(this)
     private val result = AtomicReference<Pair<Int, ByteArray>?>(null)
 
+    private val workspace by lazy { Workspace(applicationContext) }
+    private val io = Executors.newSingleThreadExecutor()
+    private var pickerId: Int? = null
+
+    private fun respondTo(id: Int, operation: () -> Any?) {
+        io.execute {
+            val reply = JSONObject()
+            try {
+                reply.put("value", operation() ?: JSONObject.NULL)
+            } catch (e: Exception) {
+                reply.put("error", when (e) {
+                    is SecurityException -> "无访问权限，请重新选择目录"
+                    is IllegalArgumentException -> e.message ?: "文件或路径无效"
+                    else -> "读取或写入失败，请检查权限、文件名和存储空间"
+                })
+            }
+            runOnUiThread {
+                if (!isDestroyed && !isFinishing) gui.evaluateJavascript("window.onWorkspace?.($id,$reply)", null)
+            }
+        }
+    }
+
     private inner class Bridge {
         @JavascriptInterface
-        fun render(id: Int, html: String, allowScripts: Boolean) {
+        fun request(id: Int, op: String, json: String) {
+            if (op != "directory" && op != "select") {
+                respondTo(id) { workspace.run(op, JSONObject(json)) }
+                return
+            }
+            runOnUiThread {
+                try {
+                    check(pickerId == null)
+                    val directory = op == "directory"
+                    val intent = if (directory) Intent(Intent.ACTION_OPEN_DOCUMENT_TREE) else {
+                        val args = JSONObject(json)
+                        val types = args.getJSONArray("types")
+                        Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                            addCategory(Intent.CATEGORY_OPENABLE)
+                            type = "*/*"
+                            putExtra(Intent.EXTRA_MIME_TYPES, Array(types.length()) { types.getString(it) })
+                            putExtra(Intent.EXTRA_ALLOW_MULTIPLE, args.optBoolean("multiple"))
+                        }
+                    }
+                    startActivityForResult(intent, if (directory) 101 else 102)
+                    pickerId = id
+                } catch (e: Exception) {
+                    respondTo(id) { throw e }
+                }
+            }
+        }
+
+        @JavascriptInterface
+        fun scriptsEnabled(): Boolean = storage.scriptsEnabled
+
+        @JavascriptInterface
+        fun setScriptsEnabled(enabled: Boolean) {
+            storage.scriptsEnabled = enabled
+        }
+
+        @JavascriptInterface
+        fun exportPng(id: Int, filename: String) {
+            runOnUiThread {
+                if (isFinishing || isDestroyed || exporting != null) return@runOnUiThread
+                val frame = result.get()
+                if (frame == null || frame.first != id) {
+                    finishExport("failed")
+                    return@runOnUiThread
+                }
+                // Snapshot the bytes before the user leaves the app for the picker.
+                exporting = frame.second
+                val picker = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+                    addCategory(Intent.CATEGORY_OPENABLE)
+                    type = "image/png"
+                    putExtra(Intent.EXTRA_TITLE, filename)
+                }
+                try {
+                    startActivityForResult(picker, EXPORT_PNG)
+                } catch (_: RuntimeException) {
+                    finishExport("failed")
+                }
+            }
+        }
+
+        @JavascriptInterface
+        fun render(id: Int, html: String, allowScripts: Boolean, options: String) {
             runOnUiThread {
                 if (isFinishing || isDestroyed) return@runOnUiThread
                 result.set(null)
@@ -29,9 +120,47 @@ class MainActivity : Activity() {
                     if (bytes != null) result.set(id to bytes)
                     gui.evaluateJavascript("window.onPngReady?.($id,${bytes != null})", null)
                 }
-                if (allowScripts) scripts.render(html, done) else renderer.render(html, complete = done)
+                val size = runCatching { RenderSize(options) }.getOrNull()
+                if (size == null || !size.valid()) done(null)
+                else if (allowScripts && storage.scriptsEnabled) scripts.render(html, options, done)
+                else renderer.render(html, size, complete = done)
             }
         }
+    }
+
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode in 101..102) {
+            val id = pickerId ?: return
+            pickerId = null
+            respondTo(id) {
+                if (resultCode == RESULT_CANCELED) null
+                else workspace.select(requireNotNull(data), requestCode == 101)
+            }
+            return
+        }
+        if (requestCode != EXPORT_PNG) return
+        val png = exporting ?: return
+        val destination = data?.data
+        when {
+            resultCode == RESULT_CANCELED -> finishExport("cancelled")
+            resultCode != RESULT_OK || destination == null -> finishExport("failed")
+            else -> storage.writePng(destination, png) { written ->
+                finishExport(if (written) "saved" else "failed")
+            }
+        }
+    }
+
+    private fun finishExport(status: String) {
+        exporting = null
+        if (!isDestroyed && !isFinishing) {
+            gui.evaluateJavascript("window.onExportFinished?.('$status')", null)
+        }
+    }
+
+    @Deprecated("Support the WebView settings history on Android 12+")
+    override fun onBackPressed() {
+        if (gui.canGoBack()) gui.goBack() else super.onBackPressed()
     }
 
     private fun respond(url: String): WebResourceResponse {
@@ -40,11 +169,11 @@ class MainActivity : Activity() {
         val path = url.removePrefix(HOME)
         val headers = mapOf(
             "Cache-Control" to "no-store",
-            "Content-Security-Policy" to "default-src 'none'; script-src 'self'; style-src 'self'; img-src blob:; connect-src 'self'; frame-src 'none'; base-uri 'none'"
+            "Content-Security-Policy" to "default-src 'none'; script-src 'self'; style-src 'self'; img-src blob: data:; font-src data: blob:; connect-src 'self'; frame-src 'none'; base-uri 'none'"
         )
         if (path.startsWith("png/")) {
             val png = result.get() ?: return denied()
-            if (path != "png/${png.first}" || !result.compareAndSet(png, null)) return denied()
+            if (path != "png/${png.first}") return denied()
             return WebResourceResponse("image/png", null, 200, "OK", headers, png.second.inputStream())
         }
         val mime = when {
@@ -64,6 +193,7 @@ class MainActivity : Activity() {
         super.onCreate(state)
         window.setDecorFitsSystemWindows(false)
         val container = FrameLayout(this)
+        storage = DocumentStorage(this)
         renderer = HtmlRenderer(container)
         gui = WebView(this)
         container.addView(gui)
@@ -79,6 +209,8 @@ class MainActivity : Activity() {
             allowFileAccess = false
             cacheMode = WebSettings.LOAD_NO_CACHE
         }
+        gui.webChromeClient = WebChromeClient()
+        gui.settings.domStorageEnabled = true
         gui.isSaveEnabled = false
         gui.importantForAutofill = WebView.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS
         gui.webViewClient = object : WebViewClient() {
@@ -92,6 +224,9 @@ class MainActivity : Activity() {
     }
 
     override fun onDestroy() {
+        io.shutdown()
+        storage.close()
+        exporting = null
         scripts.close()
         renderer.close()
         result.set(null)

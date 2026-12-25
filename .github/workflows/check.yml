@@ -97,4 +97,4 @@ jobs:
           sha256sum -c LPictureDesigner-debug.apk.sha256
           gh release create "$GITHUB_REF_NAME" LPictureDesigner-debug.apk LPictureDesigner-debug.apk.sha256 \
             --verify-tag --prerelease --title "Android $GITHUB_REF_NAME" \
-            --notes 'Android 12 及以上测试包。安装 APK 即可离线预览。实验 JS 默认关闭，仅对可信、自包含的 HTML 开启，过长内容会等比缩放。Android 12 模拟器上观察到 50vw 边界有 1 像素偏差。保存仅在内存中生效，导出按钮仅提示成功。调试签名可能变化，若提示签名冲突，请卸载旧测试包后安装。'
+            --notes 'Android 12 及以上测试包。安装 APK 即可离线预览。实验 JS 默认开启，请仅使用可信 HTML。可从顶部齿轮进入设置关闭。Android 12 模拟器上观察到 50vw 边界有 1 像素偏差。支持本地项目、图片和字体、可调画布、透明长图及 PNG 导出。请使用空目录创建项目。临时文档仅保存在内存中。调试签名可能变化，若提示签名冲突，请卸载旧测试包后安装。'

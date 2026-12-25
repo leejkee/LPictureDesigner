@@ -21,7 +21,7 @@ const server = createServer(async (req, res) => {
     if (!type) return res.writeHead(404).end()
     try {
       const body = await readFile(new URL(file, dist))
-      res.setHeader('Content-Security-Policy', "default-src 'self'; img-src blob:; frame-ancestors 'none'")
+      res.setHeader('Content-Security-Policy', "default-src 'self'; img-src blob: data:; font-src data: blob:; connect-src 'self' blob:; frame-ancestors 'none'")
       return res.writeHead(200, { 'Content-Type': type + '; charset=utf-8' }).end(body)
     } catch {
       return res.writeHead(404).end()
@@ -43,8 +43,10 @@ const server = createServer(async (req, res) => {
     }
     const html = Buffer.concat(chunks).toString('utf8')
     if (!html.trim()) return res.writeHead(400).end()
+    const config = JSON.parse(String(req.headers['x-canvas'] ?? '{}'))
     const png = await renderer.renderHtml(html, {
-      width: 1080, height: 1440, scripts: req.headers['x-experimental-js'] === '1',
+      width: config.width ?? 1080, height: config.height ?? 1440, scale: config.scale,
+      transparent: config.transparent === true, fullPage: config.fullPage === true, scripts: req.headers['x-experimental-js'] === '1',
     })
     res.writeHead(200, { 'Content-Type': 'image/png' }).end(png)
   } catch {

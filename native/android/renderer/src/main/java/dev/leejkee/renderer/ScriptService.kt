@@ -13,8 +13,8 @@ import android.webkit.WebView
 import android.widget.FrameLayout
 
 // Binder carries only file descriptors for anonymous, read-only shared memory.
-private fun Messenger.sendBytes(bytes: ByteArray?, reply: Messenger? = null) {
-    val message = Message.obtain().apply { replyTo = reply }
+private fun Messenger.sendBytes(bytes: ByteArray?, reply: Messenger? = null, options: String? = null) {
+    val message = Message.obtain().apply { replyTo = reply; data.putString("options", options) }
     if (bytes == null) return send(message)
     SharedMemory.create("preview", bytes.size).use { memory ->
         val buffer = memory.mapReadWrite()
@@ -35,7 +35,7 @@ class ScriptClient(private val context: Context) : AutoCloseable {
     private val main = Handler(Looper.getMainLooper())
     private var pending: ServiceConnection? = null
 
-    fun render(html: String, complete: (ByteArray?) -> Unit) {
+    fun render(html: String, options: String, complete: (ByteArray?) -> Unit) {
         val input = html.toByteArray()
         if (pending != null || input.size !in 1..8388608) return complete(null)
         val connection = object : ServiceConnection {
@@ -51,7 +51,7 @@ class ScriptClient(private val context: Context) : AutoCloseable {
                     finish(runCatching { message.readBytes() }.getOrNull())
                     true
                 })
-                runCatching { Messenger(binder).sendBytes(input, callback) }.onFailure { finish(null) }
+                runCatching { Messenger(binder).sendBytes(input, callback, options) }.onFailure { finish(null) }
             }
             override fun onServiceDisconnected(name: ComponentName) = finish(null)
             override fun onBindingDied(name: ComponentName) = finish(null)
@@ -108,7 +108,7 @@ class ScriptService : Service() {
         val kill = Runnable { Process.killProcess(Process.myPid()) }
         deadline.postDelayed(kill, 10000)
         val html = request.readBytes()?.decodeToString().orEmpty()
-        renderer.render(html, scripts = true) { png ->
+        renderer.render(html, RenderSize(request.data.getString("options")!!), scripts = true) { png ->
             deadline.removeCallbacks(kill)
             try { client.sendBytes(png) } catch (_: RemoteException) { /* editor closed */ }
         }

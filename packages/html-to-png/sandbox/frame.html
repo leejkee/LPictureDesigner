@@ -27,7 +27,10 @@
     if (!Number.isInteger(h)) return
     if (h < 1 || h > 16384) return mark('failed')
     resizing = true
-    if (h > innerHeight) {
+    if (document.documentElement.hasAttribute('data-long')) {
+      frame.height = h
+      document.documentElement.dataset.height = h
+    } else if (h > innerHeight) {
       frame.height = h
       frame.style.transform = 'scale(' + innerHeight / h + ')'
     }
@@ -57,6 +60,7 @@
           await new Promise(resolve => setTimeout(resolve, 50))
           await Promise.all(Array.from(document.images, img => img.decode()))
           await document.fonts.ready
+          if (Array.from(document.fonts).some(font => font.status === 'error')) return fail()
           const height = document.documentElement.scrollHeight
           stable = height === previous ? stable + 1 : 0
           previous = height

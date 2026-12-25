@@ -5,6 +5,8 @@ import { renderScript } from './script.ts'
 import { chromium, type Browser } from 'playwright-core'
 import { validateSize, type ImageRenderer, type PngOptions } from './index.ts'
 
+import { parseProject, resolveDocument } from './project.ts'
+
 const origin = 'https://poster.invalid'
 const policy = [
   "default-src 'none'",
@@ -26,6 +28,24 @@ export const chromiumRenderer: ImageRenderer = {
     const { width = 1280, height = 720, scale = 1 } = options
     validateSize(width, height, scale)
     const input = await realpath(inputPath)
+    if ((await stat(input)).isDirectory()) {
+      async function read(path: string) {
+        if (path.startsWith('font://')) throw new Error('请将设备字体替换为项目字体')
+        const file = await realpath(resolve(input, path))
+        const rel = relative(input, file)
+        const info = await stat(file)
+        if (isAbsolute(rel) || rel.startsWith('..' + sep) || !info.isFile() || info.size > 8388608)
+          throw new Error('项目文件无效 ' + path)
+        return readFile(file)
+      }
+      const doc = parseProject((await read('project.json')).toString())
+      const html = await resolveDocument((await read(doc.entry)).toString(), read, !!options.scripts)
+      const merged = { ...doc.canvas }
+      for (const key of Object.keys(merged) as (keyof typeof merged)[]) {
+        if (options[key] !== undefined) Object.assign(merged, { [key]: options[key] })
+      }
+      return options.scripts ? renderScript(html, merged, browserOptions()) : render({ html }, merged)
+    }
     if (!/^\.html?$/i.test(extname(input)) || !(await stat(input)).isFile()) {
       throw new Error('输入必须是 HTML 文件')
     }

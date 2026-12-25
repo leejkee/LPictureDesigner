@@ -13,3 +13,4 @@ dependencyResolutionManagement {
 }
 rootProject.name = "LPictureDesigner"
 include(":renderer")
+include(":storage")

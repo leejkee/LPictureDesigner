@@ -14,16 +14,17 @@ button {
 button:disabled { opacity: .48; cursor: default; }
 button:active:not(:disabled) { filter: brightness(.85); }
 button svg { width: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
-#export { margin-left: auto; background: #126958; color: white; }
+#open-settings { margin-left: auto; }
+#open-settings, #back { padding: 0; min-width: 44px; min-height: 44px; color: #254944; }
+#open-settings svg, #back svg { width: 22px; }
+#export { background: #126958; color: white; }
 main { flex: 1; display: flex; flex-direction: column; min-height: 0; overflow: auto; }
 #editor { padding: 0 16px; }
 .bar { height: 48px; font-weight: 600; }
 #toggle { padding: 0; color: inherit; }
 #toggle[aria-expanded=false] svg { transform: rotate(-90deg); }
 #saved, small, footer { font-size: 12px; font-weight: 400; color: #586c68; }
-.scripts { display: flex; margin-left: auto; min-height: 44px; align-items: center; font-size: 13px; white-space: nowrap; }
-.scripts input { accent-color: #126958; width: 17px; height: 17px; }
-#save { padding: 0 6px; }
+#save { margin-left: auto; padding: 0 6px; }
 textarea {
   width: 100%; height: clamp(88px, 18vh, 215px); padding: 12px; margin-bottom: 12px;
   vertical-align: top; resize: none; border: 1px solid #d7e2df; border-radius: 10px;
@@ -50,4 +51,59 @@ footer { justify-content: space-between; padding: 10px 16px; }
   main { flex-direction: row; }
   #editor { display: flex; flex-direction: column; }
   textarea { width: 36vw; flex: 1; }
+}
+
+[hidden] { display: none !important; }
+#settings { position: fixed; inset: 0; background: #f4f7f6; overflow: auto; }
+#settings header { background: white; padding-left: 6px; }
+#settings h1 { font-size: 18px; margin: 0; }
+.preferences { margin: 28px auto; max-width: 600px; padding: 0 16px; }
+.preferences h2 { color: #126958; font-size: 14px; margin: 0 4px 10px; }
+.option { background: white; border: 1px solid #dae3df; border-radius: 16px; padding: 8px 18px 18px; }
+.option label { display: flex; align-items: center; gap: 10px; min-height: 52px; cursor: pointer; font-size: 17px; font-weight: 600; }
+.option label span { font: 12px system-ui; color: #81501a; background: #fff1d9; border-radius: 5px; padding: 3px 6px; }
+#scripts {
+  appearance: none; cursor: pointer; margin: 0 0 0 auto; width: 48px; height: 28px;
+  padding: 3px; border-radius: 30px; background: #738682;
+}
+#scripts::before { content: ''; display: block; width: 22px; height: 22px; border-radius: 50%; background: white; }
+#scripts:checked { background: #126958; }
+#scripts:checked::before { transform: translateX(20px); }
+#script-info { margin: 0; line-height: 1.65; color: #526562; }
+#preference-note { margin: 12px 4px; font-size: 13px; color: #586c68; }
+@media (max-width: 360px) {
+  header { gap: 4px; padding-inline: 8px; }
+  strong { font-size: 15px; }
+  #export { padding-inline: 9px; }
+}
+
+nav, .row, #dimensions label { display: flex; align-items: center; gap: 6px; }
+nav { padding: 0 12px; border-bottom: 1px solid #dae3df; }
+nav button { padding: 0 7px; }
+#options, #done { margin-left: auto; }
+#canvas button { padding: 0 4px; }
+#canvas.full { position: fixed; inset: 0; z-index: 2; }
+#stage { overflow: hidden; touch-action: none; }
+#stage img { max-width: none; height: auto; pointer-events: none; }
+#metrics { text-align: right; }
+dialog { width: min(94%, 520px); border: none; border-radius: 18px; padding: 0 18px 18px; color: inherit; }
+dialog::backdrop { background: #102f2d80; }
+dialog header { position: sticky; top: 0; background: white; padding: 6px 0; z-index: 1; }
+#message { color: #945110; overflow-wrap: anywhere; }
+#dimensions label { justify-content: space-between; min-height: 50px; min-width: 0; }
+dialog input, dialog select { padding: 9px; border-radius: 8px; border: 1px solid #bacbc6; font: inherit; min-width: 0; max-width: 72%; }
+dialog input[type=checkbox] { width: 20px; height: 20px; accent-color: #126958; }
+#apply, #panel > button { width: 100%; margin-top: 8px; background: #edf5f2; }
+#apply { background: #126958; color: white; }
+#panel { overflow-wrap: anywhere; }
+#panel article { border-bottom: 1px solid #dae3df; padding: 12px 0; }
+#panel img { max-width: 84px; max-height: 68px; display: block; }
+#panel button { padding-inline: 7px; }
+#panel p { margin: 6px 0; }
+#panel .sample { font-size: 22px; }
+#panel input { width: 100%; max-width: 100%; margin-top: 8px; }
+#hint { overflow-wrap: anywhere; max-width: 100%; }
+@media (max-width: 380px) {
+  #canvas .bar { gap: 3px; }
+  nav { gap: 0; }
 }

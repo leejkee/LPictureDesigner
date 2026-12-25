@@ -85,3 +85,33 @@ test('a stalled script times out and the next render succeeds', async t => {
   await writeFile(input, '<body>ok</body>')
   assert.ok((await chromiumRenderer.renderToPng(input, { scripts: true })).length)
 })
+
+test('project CSS, local JS, alpha, long output and explicit overrides', async t => {
+  const dir = await mkdtemp(join(tmpdir(), 'project-'))
+  t.after(() => rm(dir, { recursive: true, force: true }))
+  await writeFile(join(dir, 'project.json'), JSON.stringify({
+    version: 1, name: 'Example', entry: 'index.html',
+    canvas: { width: 80, height: 40, scale: 2, transparent: true, fullPage: true },
+  }))
+  await writeFile(join(dir, 'index.html'), '<!doctype html><link rel="stylesheet" href="style.css"><body><main></main><script src="script.js"></script>')
+  await writeFile(join(dir, 'style.css'), 'body{margin:0}main{width:40px;height:100px;background:url("dot.svg")}')
+  await writeFile(join(dir, 'dot.svg'), '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><rect width="10" height="10" fill="red"/></svg>')
+  await writeFile(join(dir, 'script.js'), 'document.querySelector("main").style.height="150px"')
+  for (const scripts of [false, true]) {
+    const png = PNG.sync.read(await chromiumRenderer.renderToPng(dir, { scripts }))
+    assert.deepEqual([png.width, png.height], [160, scripts ? 300 : 200])
+    assert.deepEqual([...png.data.subarray(0, 4)], [255, 0, 0, 255])
+    assert.equal(png.data.at(-1), 0)
+  }
+  const fixed = PNG.sync.read(await chromiumRenderer.renderToPng(dir, { fullPage: false, scale: 1 }))
+  assert.deepEqual([fixed.width, fixed.height], [80, 40])
+})
+
+test('project resolver rejects network, traversal and unsupported files before reading', async () => {
+  const { resolveDocument } = await import('../src/project.ts')
+  let reads = 0
+  for (const ref of ['../x.png', '%2e%2e/x.png', '/x.png', 'https://cdn.invalid/x.png', 'file:///x.png', 'x.json']) {
+    await assert.rejects(resolveDocument('<img src="' + ref + '">', async () => { reads++ }, true))
+  }
+  assert.equal(reads, 0)
+})

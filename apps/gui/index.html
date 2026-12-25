@@ -10,8 +10,35 @@
     <header>
       <svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#126958"/><path d="M5 24l8-14 5 9 3-5 6 10Z" fill="#fff"/><circle cx="22" cy="9" r="3" fill="#ffd396"/></svg>
       <strong>LPictureDesigner</strong>
+      <button id="open-settings" aria-label="设置" aria-controls="settings">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.5"/><path stroke-linejoin="round" d="M10 2h4l.6 2.6 1.8 1 2.6-.8 2 3.5-1.9 1.8v3.8l1.9 1.8-2 3.5-2.6-.8-1.8 1L14 22h-4l-.6-2.6-1.8-1-2.6.8-2-3.5 1.9-1.8v-3.8L3 8.3l2-3.5 2.6.8 1.8-1Z"/></svg>
+      </button>
       <button id="export" disabled><svg viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg>导出</button>
     </header>
+    <nav>
+      <button id="project" hidden>项目</button><button id="resources" hidden>素材</button>
+      <button id="fonts" hidden>字体</button><button id="options">画布与导出</button>
+    </nav>
+    <dialog id="tools">
+      <header><strong id="title"></strong><button id="done">完成</button></header>
+      <p id="message" role="status"></p>
+      <section id="panel"></section>
+      <form id="dimensions" hidden>
+        <label>常用尺寸<select id="preset">
+          <option value="">自定义</option><option>1080×1440</option><option>1080×1920</option>
+          <option>1080×1080</option><option>1920×1080</option><option>1280×720</option>
+        </select></label>
+        <div class="row"><label>宽<input id="width" type="number" min="1" required></label>
+          <label>高<input id="height" type="number" min="1" required></label>
+          <button type="button" id="rotate">互换</button></div>
+        <label>锁定宽高比<input id="lock" type="checkbox"></label>
+        <label>长图（按内容向下扩展）<input id="long" type="checkbox"></label>
+        <label>透明背景<input id="alpha" type="checkbox"></label>
+        <label>输出倍率<select id="scale"><option value="1">1×</option><option value="2">2×</option><option value="4">4×</option></select></label>
+        <label>文件名<input id="filename" maxlength="80" value="LPicture.png" required></label>
+        <button id="apply">应用并预览</button>
+      </form>
+    </dialog>
     <main>
       <section id="editor">
         <div class="bar">
@@ -19,17 +46,36 @@
             <svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg>HTML
           </button>
           <span id="saved"></span>
-          <label class="scripts"><input id="scripts" type="checkbox" autocomplete="off" />实验 JS</label>
           <button id="save">保存</button>
         </div>
         <textarea id="input" aria-label="HTML 内容" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="在这里粘贴 HTML…"></textarea>
       </section>
       <section id="canvas" aria-label="预览">
-        <div class="bar">预览<small>1080 × 1440 px</small></div>
+        <div class="bar"><button id="fit">适应</button><button id="actual">1:1</button>
+          <button id="expand">全屏</button><small id="metrics"></small></div>
         <div id="stage"><span id="hint">等待输入 HTML</span></div>
       </section>
     </main>
     <footer><span id="status" role="status"></span><span>PNG</span></footer>
+    <section id="settings" aria-labelledby="settings-title" hidden>
+      <header>
+        <button id="back" aria-label="返回编辑器">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7"/></svg>
+        </button>
+        <h1 id="settings-title">设置</h1>
+      </header>
+      <section class="preferences">
+        <h2>文档渲染</h2>
+        <div class="option">
+          <label for="scripts">
+            JavaScript <span>实验功能</span>
+            <input id="scripts" role="switch" aria-label="JavaScript" aria-describedby="script-info" type="checkbox" autocomplete="off" />
+          </label>
+          <p id="script-info">允许文档运行内嵌脚本来排版、加载图片和绘图。只对可信 HTML 开启。</p>
+        </div>
+        <p id="preference-note" role="status">更改会自动保存，并立即更新预览。</p>
+      </section>
+    </section>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

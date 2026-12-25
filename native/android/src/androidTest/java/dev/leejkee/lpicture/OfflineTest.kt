@@ -1,6 +1,15 @@
 package dev.leejkee.lpicture
 
 import android.Manifest
+import android.app.Activity
+import android.app.Instrumentation
+import android.content.ContentValues
+import android.content.Intent
+import android.content.IntentFilter
+import android.graphics.BitmapFactory
+import android.net.Uri
+import android.provider.MediaStore
+import androidx.test.platform.app.InstrumentationRegistry
 import android.content.pm.PackageManager
 import org.json.JSONArray
 import androidx.test.core.app.ActivityScenario
@@ -14,6 +23,9 @@ import java.util.concurrent.TimeUnit
 @RunWith(AndroidJUnit4::class)
 class OfflineTest {
     @Test fun renderWithoutInternet() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        context.getSharedPreferences("settings", 0).edit().clear().commit()
         ActivityScenario.launch(MainActivity::class.java).use { app ->
             fun js(code: String): String {
                 val reply = ArrayBlockingQueue<String>(1)
@@ -34,6 +46,19 @@ class OfflineTest {
                 error("Preview timeout: $status " + js("document.title + document.body?.innerText.slice(0,120)"))
             }
             waitForPreview()
+            fun toggleScripts() {
+                js("document.querySelector('#open-settings').click()")
+                assertEquals("false", js("document.querySelector('#settings').hidden"))
+                js("document.querySelector('#scripts').click()")
+                js("document.querySelector('#back').click()")
+                waitForPreview()
+                assertEquals("true", js("document.querySelector('#settings').hidden"))
+            }
+            assertEquals("true", js("document.querySelector('#scripts').checked"))
+            toggleScripts()
+            app.recreate()
+            waitForPreview()
+            assertEquals("false", js("document.querySelector('#scripts').checked"))
             js("""
                 (() => {
                   const box = document.querySelector('textarea')
@@ -64,15 +89,60 @@ class OfflineTest {
             // Check solid colors inside both regions, away from antialiased boundary pixels.
             assertEquals(listOf(255, 0, 0, 255, 18, 52, 86, 255), (3..10).map { row.getInt(it) })
             assertEquals("true", js("document.querySelector('textarea').hidden"))
-            js("document.querySelector('#export').click()")
-            assertEquals("\"导出成功\"", js("document.querySelector('#status').textContent"))
+            // Substitute the picker result only. Use the real resolver and verify the saved PNG.
+            fun export(code: Int, uri: Uri?, expected: String) {
+                val filter = IntentFilter(Intent.ACTION_CREATE_DOCUMENT).apply {
+                    addCategory(Intent.CATEGORY_OPENABLE)
+                    addDataType("image/png")
+                }
+                val response = Instrumentation.ActivityResult(code, Intent().setData(uri))
+                val monitor = instrumentation.addMonitor(filter, response, true)
+                try {
+                    js("document.querySelector('#export').click()")
+                    var last = ""
+                    repeat(40) {
+                        last = js("document.querySelector('#status').textContent")
+                        if (last == org.json.JSONObject.quote(expected)) {
+                            assertEquals(1, monitor.hits)
+                            assertEquals("false", js("document.querySelector('#export').disabled"))
+                            return
+                        }
+                        Thread.sleep(200)
+                    }
+                    error("Expected $expected, got $last")
+                } finally {
+                    instrumentation.removeMonitor(monitor)
+                }
+            }
+            export(Activity.RESULT_CANCELED, null, "已取消导出")
+            export(Activity.RESULT_OK, Uri.parse("content://invalid.lpicture/export"), "导出失败，请重试")
+            val resolver = context.contentResolver
+            val destination = checkNotNull(resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI,
+                ContentValues().apply {
+                    put(MediaStore.Downloads.DISPLAY_NAME, "lpicture-test.png")
+                    put(MediaStore.Downloads.MIME_TYPE, "image/png")
+                }))
+            try {
+                export(Activity.RESULT_OK, destination, "导出成功")
+                val bytes = checkNotNull(resolver.openInputStream(destination)).use { it.readBytes() }
+                assertArrayEquals(byteArrayOf(-119,80,78,71,13,10,26,10), bytes.copyOf(8))
+                val image = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+                assertEquals(1080, image.width)
+                assertEquals(1440, image.height)
+                assertEquals(0xffff0000.toInt(), image.getPixel(270, 1400))
+                assertEquals(0xff123456.toInt(), image.getPixel(810, 1400))
+                image.recycle()
+            } finally {
+                resolver.delete(destination, null, null)
+            }
 
             fun input(html: String) {
                 js("document.querySelector('textarea').value = " + org.json.JSONObject.quote(html) +
                     ";document.querySelector('textarea').dispatchEvent(new Event('input'))")
             }
-            js("document.querySelector('#scripts').click()")
-            waitForPreview()
+            toggleScripts()
+            assertEquals("true", js("document.querySelector('textarea').hidden"))
+            assertEquals("\"已保存到内存\"", js("document.querySelector('#saved').textContent"))
             input("""
               <!doctype html><body style="margin:0"><canvas width="1080" height="2880" style="display:block"></canvas>
               <script>
@@ -100,8 +170,41 @@ class OfflineTest {
                 if (++attempts > 90) error("Script timeout did not recover")
                 Thread.sleep(250)
             }
-            input("<body>recovered</body>")
+            input("<!doctype html><body style='margin:0'><div style='height:560px;width:50%;background:red'></div>")
             waitForPreview()
+            js("""
+                (() => {
+                    const el = id => document.getElementById(id)
+                    el('options').click()
+                    el('width').value = "320"
+                    el('height').value = "240"
+                    el('scale').value = "2"
+                    el('long').checked = el('alpha').checked = true
+                    el('apply').click()
+                })()
+            """.trimIndent())
+            fun checkLong() {
+                waitForPreview()
+                assertEquals("[640,1120,255,0]", js("""
+                    (() => {
+                        const img = document.querySelector('#stage img')
+                        const ctx = document.createElement('canvas').getContext('2d')
+                        ctx.drawImage(img,0,-1000)
+                        const red = ctx.getImageData(50,0,1,1).data[0]
+                        ctx.clearRect(0,0,300,150)
+                        ctx.drawImage(img,-450,-1000)
+                        return [img.naturalWidth,img.naturalHeight,red,ctx.getImageData(50,0,1,1).data[3]]
+                    })()
+                """.trimIndent()))
+            }
+            checkLong()
+            toggleScripts()
+            checkLong()
+            val fonts = dev.leejkee.storage.DeviceFonts()
+            val available = fonts.list()
+            assertTrue(available.length() > 0)
+            val sample = (0 until available.length()).map { available.getJSONObject(it) }.first { it.getInt("size") < 8388608 }
+            assertEquals(sample.getInt("size"), fonts.read(sample.getString("key")).size)
         }
     }
 }

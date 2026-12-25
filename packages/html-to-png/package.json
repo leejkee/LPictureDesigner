@@ -4,6 +4,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./project": "./src/project.ts",
     "./chromium": "./src/chromium.ts"
   },
   "scripts": {
@@ -11,7 +12,9 @@
     "test": "node --test test/*.test.mjs"
   },
   "dependencies": {
-    "playwright-core": "^1.56.0"
+    "parse5": "^7.3.0",
+    "playwright-core": "^1.56.0",
+    "postcss-value-parser": "^4.2.0"
   },
   "devDependencies": {
     "@types/node": "^24.0.0",

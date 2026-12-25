@@ -1,7 +1,7 @@
 # LPictureDesigner
 
 LLM 驱动的图片海报设计工具，使用静态 HTML、CSS、SVG 和本地资源构建图片内容。
-当前产品 MVP-001 面向 Android 12+。手机端独立渲染并展示 PNG，设计文档默认禁用脚本。
+当前产品 MVP-002 面向 Android 12+。手机端独立渲染并展示 PNG，Android 默认启用受限 JavaScript。
 
 应用目标平台为 Android 12（API 31）及以上版本、Windows 10 和 Windows 11。
 
@@ -25,20 +25,30 @@ pnpm mvp
 提交前执行 `pnpm check`，依次进行类型检查和生产构建。
 GitHub Actions 在推送和创建或更新拉取请求时运行相同检查。
 
-## MVP-001 · Android 预览
+## MVP-002 · Android 离线项目
+
+- 点击「项目」新建或另存为，选择空文件夹。打开已有项目请选择包含 project.json 的目录。可以从最近列表重新打开，系统授权失效时重新选择目录。导入 HTML 仅读取一个文件，另存为后再导入关联素材。
+- 项目包含 project.json、index.html、style.css、script.js、assets/images、assets/fonts。保存时有可用预览就生成 preview.png。HTML 编辑与画布修改需点保存。素材操作直接写入磁盘，重名导入追加序号，改名或删除后手动更新引用。
+- 「素材」可导入 PNG、JPEG、WebP、SVG。「字体」可试字并插入系统字体或项目 TTF、OTF、TTC。系统标识仅适用于本机，跨设备请使用有授权的项目字体。字体集合由 WebView 选择默认字形。过大的系统字体只能通过可用的 CSS 字体族名称引用。
+- 在 HTML 使用相对路径，例如 `<img src="assets/images/photo.png">`。支持 link 样式表、CSS url()、@font-face 和开启脚本后引用的本地 script。解析器将引用内嵌到临时副本，原始源码不变。暂不解析 CSS @import、srcset 或 JS 动态拼接的路径。禁用联网，无 CDN 回退。单文件和展开后的渲染输入均限制 8 MiB。
+- 「画布与导出」修改布局尺寸、透明、倍率、文件名。长图模式保留最小画布高度并向下扩展。支持双指缩放、拖动、适应、1:1 和全屏。Android 会按可用堆上限进一步限制输出，失败时可降低倍率或缩小画布。
+- CLI 可执行 `pnpm png ./poster out.png --scale 2 --full-page --experimental-js`。目录模式默认读取项目画布，显式参数优先，`--fixed` 和 `--opaque` 可关闭长图和透明。CLI 不读取 Android 设备字体。
+
+## Android 临时文档
 
 1. 在 Android 12 及以上设备安装 APK，打开 LPictureDesigner。可以用飞行模式验证离线冷启动。
-2. 替换示例 HTML 即可预览。图片和字体使用 data URL，CSS 和 SVG 内嵌，输入上限为 8 MiB。画布固定为 1080 × 1440，超出部分会裁切。
-3. 点击「保存」将草稿保存到会话内存。点击 HTML 栏可收起或展开。重启应用不保留内容。渲染完成后点击「导出」仅显示成功提示，不生成本地文件。
+2. 替换示例 HTML 即可预览。图片和字体使用 data URL，CSS 和 SVG 内嵌，输入上限为 8 MiB。默认画布为 1080 × 1440。
+3. 点击「保存」将草稿保存到会话内存。点击 HTML 栏可收起或展开。重启应用不保留内容。渲染完成后点击「导出」，在 Android 系统文件选择器中确认 PNG 的文件名和保存位置。导出与预览使用同一张图片，无需再次渲染。
+4. 状态栏显示导出结果。取消或失败后可以直接重试。应用不申请全盘读写权限。
 
-### 实验 JS（test.3）
+### 设置与实验 JS
 
-勾选编辑框旁的「实验 JS」会立即重新渲染当前内容，后续编辑也会执行脚本。仅用于可信文档，粘贴其他来源的内容前请先关闭。重新打开应用默认关闭。
+Android 首次使用默认开启。点击顶部齿轮进入「设置」，切换「JavaScript」后自动保存并重新渲染，重启后保留。仅用于可信文档，粘贴其他来源的内容前请先关闭。浏览器开发环境和 CLI 保持默认关闭。
 
 - 支持内联脚本为图片赋值、计算布局和 Canvas 绘图。图片、字体需使用 data URL。脚本不应依赖网络、相对文件、宿主桥或持久存储。
 - 等待页面加载、图片解码、字体就绪与连续布局高度稳定后截图。长图最多 16384 CSS 像素高，等比缩入现有画布。任意延迟任务、无限动画不保证能截到预期时刻。
 - Android 使用独立进程与临时共享内存，脚本任务约 10 秒超时。沙箱与超时不能保证防住任意内存或 CPU 耗尽。
-- CLI 示例为 `pnpm png input.html output.png --width 1080 --height 1440 --experimental-js`。此模式仅支持自包含文件，不与 `--full-page` 同用。
+- CLI 示例为 `pnpm png input.html output.png --width 1080 --height 1440 --experimental-js`。单文件脚本模式需自包含，可与 `--full-page` 同用。
 
 Android 构建需要 JDK 17、Android SDK 35 和上述前端工具。每次更改 GUI 后重新构建静态资源。
 
@@ -50,7 +60,7 @@ cd native/android
 ./gradlew :connectedDebugAndroidTest
 ```
 
-Windows 使用 `gradlew.bat`。APK 位于 `native/android/build/outputs/apk/debug/`，渲染库 AAR 位于 `native/android/renderer/build/outputs/aar/`。最后一步需要设备或模拟器。CI 运行 Android 12 模拟器测试，检查无联网权限、PNG 尺寸、像素、脚本隔离与模拟导出。
+Windows 使用 `gradlew.bat`。APK 位于 `native/android/build/outputs/apk/debug/`，渲染库 AAR 位于 `native/android/renderer/build/outputs/aar/`。最后一步需要设备或模拟器。CI 运行 Android 12 模拟器测试，检查无联网权限、PNG 尺寸、像素、脚本隔离、设置持久化与 PNG 写入。
 
 浏览器开发仍可运行 `pnpm mvp` 和原有同源 `POST /render` 服务。Android 包使用本机 Kotlin 渲染，字体和部分 CSS 滤镜可能与桌面 Chromium 存在差异。
 

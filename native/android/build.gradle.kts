@@ -16,8 +16,8 @@ android {
         applicationId = "dev.leejkee.lpicture"
         minSdk = 31
         targetSdk = 35
-        versionCode = 3
-        versionName = "0.1.0-test.3"
+        versionCode = 5
+        versionName = "0.2.0-test.1"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 }
@@ -30,6 +30,7 @@ kotlin {
 
 dependencies {
     implementation(project(":renderer"))
+    implementation(project(":storage"))
     androidTestImplementation("androidx.test:runner:1.6.2")
     androidTestImplementation("androidx.test.ext:junit:1.2.1")
 }
