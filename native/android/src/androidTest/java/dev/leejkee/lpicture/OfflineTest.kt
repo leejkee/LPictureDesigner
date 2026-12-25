@@ -52,11 +52,12 @@ class OfflineTest {
                   canvas.height = img.naturalHeight
                   const ctx = canvas.getContext('2d')
                   ctx.drawImage(img, 0, 0)
-                  return [canvas.width,canvas.height,...ctx.getImageData(539,1400,2,1).data]
+                  const row = ctx.getImageData(0,1400,1080,1).data
+                  return [canvas.width,canvas.height,row.findIndex((v,i)=>i%4===0 && v!==255)/4,...row.slice(539*4,541*4)]
                 })()
             """.trimIndent())
             Log.i("OfflineTest", pixels)
-            assertEquals("[1080,1440,255,0,0,255,18,52,86,255]", pixels)
+            assertEquals("[1080,1440,540,255,0,0,255,18,52,86,255]", pixels)
             assertEquals("true", js("document.querySelector('textarea').hidden"))
             js("document.querySelector('#export').click()")
             assertEquals("\"导出成功\"", js("document.querySelector('#status').textContent"))

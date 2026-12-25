@@ -5,6 +5,7 @@ import android.graphics.Canvas
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
+import android.text.TextUtils
 import android.view.View
 import android.webkit.*
 import android.widget.FrameLayout
@@ -40,7 +41,8 @@ class HtmlRenderer(private val host: FrameLayout) : AutoCloseable {
                 allowContentAccess = false
                 blockNetworkLoads = true
                 cacheMode = WebSettings.LOAD_NO_CACHE
-                useWideViewPort = false
+                useWideViewPort = true
+                loadWithOverviewMode = true
                 textZoom = 100
             }
             // A CSS pixel must correspond to one output pixel, regardless of display density.
@@ -84,7 +86,16 @@ class HtmlRenderer(private val host: FrameLayout) : AutoCloseable {
         }
         // Attach behind the opaque editor so the compositor can deliver a frame.
         host.addView(view, 0, FrameLayout.LayoutParams(1080, 1440))
-        view.loadDataWithBaseURL("https://design.invalid/", html, "text/html", "UTF-8", null)
+        // The outer viewport controls device scaling. A document's own viewport
+        // metadata cannot alter the dimensions of the sandboxed child frame.
+        val shell = """
+            <!doctype html>
+            <meta name="viewport" content="width=1080">
+            <style>body{margin:0}iframe{display:block;border:0}</style>
+            <iframe width="1080" height="1440" sandbox
+              srcdoc="${TextUtils.htmlEncode(html)}"></iframe>
+        """.trimIndent()
+        view.loadDataWithBaseURL("https://design.invalid/", shell, "text/html", "UTF-8", null)
     }
 
     private fun dispose(view: WebView) {
