@@ -7,8 +7,8 @@ export interface PngOptions {
   fullPage?: boolean
 }
 
-export interface ImageRenderer {
-  renderToPng(inputPath: string, options?: PngOptions): Promise<Uint8Array>
+export interface ImageRenderer<Source = string, Options = PngOptions> {
+  renderToPng(source: Source, options?: Options): Promise<Uint8Array>
 }
 
 export function validateSize(width: number, height: number, scale: number) {

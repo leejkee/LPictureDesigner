@@ -1,22 +1,68 @@
 package dev.leejkee.lpicture
 
 import android.app.Activity
-import android.app.AlertDialog
 import android.os.Bundle
 import android.view.WindowInsets
 import android.webkit.*
 import android.widget.FrameLayout
+import dev.leejkee.renderer.HtmlRenderer
+import java.io.IOException
+import java.util.concurrent.atomic.AtomicReference
 
-private const val HOME = "http://127.0.0.1:4173/"
+private const val HOME = "https://appassets.androidplatform.net/"
+private val assetPath = Regex("assets/[a-zA-Z0-9_-]+\\.(js|css)")
 
 class MainActivity : Activity() {
-    private lateinit var gui: WebView
+    internal lateinit var gui: WebView
+    private lateinit var renderer: HtmlRenderer
+    private val result = AtomicReference<Pair<Int, ByteArray>?>(null)
+
+    private inner class Bridge {
+        @JavascriptInterface
+        fun render(id: Int, html: String) {
+            runOnUiThread {
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                result.set(null)
+                renderer.render(html) { bytes ->
+                    if (bytes != null) result.set(id to bytes)
+                    gui.evaluateJavascript("window.onPngReady($id,${bytes != null})", null)
+                }
+            }
+        }
+    }
+
+    private fun respond(url: String): WebResourceResponse {
+        fun denied() = WebResourceResponse("text/plain", "UTF-8", 404, "Not Found", emptyMap(), null)
+        if (!url.startsWith(HOME)) return denied()
+        val path = url.removePrefix(HOME)
+        val headers = mapOf(
+            "Cache-Control" to "no-store",
+            "Content-Security-Policy" to "default-src 'none'; script-src 'self'; style-src 'self'; img-src blob:; connect-src 'self'; frame-src 'none'; base-uri 'none'"
+        )
+        if (path.startsWith("png/")) {
+            val png = result.get() ?: return denied()
+            if (path != "png/${png.first}" || !result.compareAndSet(png, null)) return denied()
+            return WebResourceResponse("image/png", null, 200, "OK", headers, png.second.inputStream())
+        }
+        val mime = when {
+            path == "index.html" -> "text/html"
+            !assetPath.matches(path) -> return denied()
+            path.endsWith(".js") -> "text/javascript"
+            else -> "text/css"
+        }
+        return try {
+            WebResourceResponse(mime, "UTF-8", 200, "OK", headers, assets.open(path))
+        } catch (_: IOException) {
+            denied()
+        }
+    }
 
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
         window.setDecorFitsSystemWindows(false)
-        gui = WebView(this)
         val container = FrameLayout(this)
+        renderer = HtmlRenderer(container)
+        gui = WebView(this)
         container.addView(gui)
         container.setOnApplyWindowInsetsListener { view, insets ->
             val pad = insets.getInsets(WindowInsets.Type.systemBars() or
@@ -25,7 +71,7 @@ class MainActivity : Activity() {
             WindowInsets.CONSUMED
         }
         gui.settings.apply {
-            javaScriptEnabled = true // Trusted GUI only. Designs arrive as PNG.
+            javaScriptEnabled = true
             allowContentAccess = false
             allowFileAccess = false
             cacheMode = WebSettings.LOAD_NO_CACHE
@@ -34,22 +80,18 @@ class MainActivity : Activity() {
         gui.importantForAutofill = WebView.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS
         gui.webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest) = true
-
-            override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
-                if (!request.isForMainFrame || isFinishing) return
-                AlertDialog.Builder(this@MainActivity)
-                    .setTitle("无法连接渲染服务")
-                    .setMessage("请在电脑上启动 pnpm mvp，并通过 USB 连接端口 4173。")
-                    .setPositiveButton("重试") { _, _ -> gui.loadUrl(HOME) }
-                    .setNegativeButton("退出") { _, _ -> finish() }
-                    .show()
-            }
+            override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest) =
+                respond(request.url.toString())
         }
+        gui.addJavascriptInterface(Bridge(), "LPictureAndroid")
         setContentView(container)
-        gui.loadUrl(HOME)
+        gui.loadUrl(HOME + "index.html")
     }
 
     override fun onDestroy() {
+        renderer.close()
+        result.set(null)
+        (gui.parent as FrameLayout).removeView(gui)
         gui.destroy()
         super.onDestroy()
     }

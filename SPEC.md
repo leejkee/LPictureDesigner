@@ -65,7 +65,7 @@ Status: Approved
 
 Status: Approved
 
-首版产品包含 Android 12+ GUI 和后台渲染服务。复用 FR-004 将 HTML 转为 PNG，不开发 Windows 原生端。
+Android 12+ GUI 和后台渲染服务均在手机上运行。安装 APK 后可在飞行模式下冷启动并完成以下流程，无需电脑、USB、Node.js 或网络权限。FR-004 的 CLI 保留作桌面工具，Android 通过同一平台接口使用本机 WebView 完成转换。不开发 Windows 原生端。
 
 1. 在可展开、收起的输入框中粘贴或编辑 HTML。输入后立即预览当前草稿，无需等待保存。
 2. 点击「保存」才将当前 HTML 保存到本次会话内存。编辑后标记未保存，收起编辑框不丢失内容。保存后可选择只看预览，重新展开可继续编辑。

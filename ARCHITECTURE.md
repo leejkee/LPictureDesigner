@@ -62,8 +62,9 @@
 - 首个适配器通过 Node.js 和 playwright-core 驱动本机 Chromium。命令行负责写文件，渲染接口返回 PNG 字节。
 - 桌面工具与 GUI 分开运行。GUI 不引入 Node.js 依赖，后续原生宿主可独立实现同一接口。
 
-### MVP-001 Android 渲染流程
+### MVP-001 Android 离线渲染流程
 
-- Android WebView 加载后台提供的 GUI。开发机通过 USB 和 `adb reverse` 将设备回环地址连接至本机服务，服务仅监听回环地址。仅用于开发调试。
-- 后台在有 Node.js、Chromium 的主机上复用 CLI 渲染模块，接收内存 HTML，返回 PNG 字节。无需在手机安装 Node.js。当前版本需要连接该服务。
-- GUI 直接显示 PNG，避免二次执行或解析用户输入。草稿与手动保存的快照分开管理。导出按钮只更新状态。
+- GUI 由 Vite 构建，Gradle 将产物打入 APK。宿主只从包内加载受信任的界面，应用不申请网络或存储权限。
+- TypeScript 应用层负责草稿、内存快照、渲染顺序与状态。通过 ImageRenderer 接口调用 Android TypeScript 适配器。浏览器开发时可切换为原有 HTTP 适配器。
+- Kotlin 宿主负责消息桥和内存 PNG 传输。独立 Gradle 库 `:renderer` 生成 AAR，在单独的 WebView 里渲染 HTML，不开放脚本、宿主桥、文件和网络访问。
+- 设计画布固定为 1080 × 1440。等待可见帧后截取 Bitmap，在工作线程编码 PNG。只向 GUI 返回 PNG，模拟导出只更新状态。

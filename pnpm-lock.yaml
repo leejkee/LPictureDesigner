@@ -9,6 +9,10 @@ importers:
   .: {}
 
   apps/gui:
+    dependencies:
+      '@lpicturedesigner/html-to-png':
+        specifier: workspace:*
+        version: link:../../packages/html-to-png
     devDependencies:
       typescript:
         specifier: ~5.9.3

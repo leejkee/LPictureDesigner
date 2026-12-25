@@ -1,3 +1,4 @@
+import { renderer } from './platform'
 import example from './example.html?raw'
 
 const input = document.querySelector<HTMLTextAreaElement>('#input')!
@@ -50,12 +51,8 @@ async function renderLatest() {
   const timer = setTimeout(() => controller.abort(), 35000)
   let url: string | undefined
   try {
-    const response = await fetch('/render', {
-      method: 'POST', headers: { 'Content-Type': 'text/html' },
-      body: input.value, signal: controller.signal,
-    })
-    if (!response.ok) throw new Error(String(response.status))
-    url = URL.createObjectURL(await response.blob())
+    const png = await renderer.renderToPng({ html: input.value }, { signal: controller.signal })
+    url = URL.createObjectURL(new Blob([new Uint8Array(png)], { type: 'image/png' }))
     const image = new Image()
     image.alt = 'PNG 预览'
     image.src = url
@@ -69,7 +66,7 @@ async function renderLatest() {
   } catch (error) {
     if (current !== revision) return
     hint.textContent = error instanceof Error && error.message === '413'
-      ? 'HTML 超过 8 MB' : '请检查内嵌资源和后台连接'
+      ? 'HTML 超过 8 MB' : '请检查 HTML 和内嵌资源'
     setStatus('error', '渲染失败')
   } finally {
     clearTimeout(timer)

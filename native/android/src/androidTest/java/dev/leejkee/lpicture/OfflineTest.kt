@@ -1,0 +1,65 @@
+package dev.leejkee.lpicture
+
+import android.Manifest
+import android.content.pm.PackageManager
+import android.util.Log
+import androidx.test.core.app.ActivityScenario
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import org.junit.Assert.*
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.util.concurrent.ArrayBlockingQueue
+import java.util.concurrent.TimeUnit
+
+@RunWith(AndroidJUnit4::class)
+class OfflineTest {
+    @Test fun renderWithoutInternet() {
+        ActivityScenario.launch(MainActivity::class.java).use { app ->
+            fun js(code: String): String {
+                val reply = ArrayBlockingQueue<String>(1)
+                app.onActivity {
+                    assertEquals(PackageManager.PERMISSION_DENIED, it.checkSelfPermission(Manifest.permission.INTERNET))
+                    it.gui.evaluateJavascript(code) { value -> reply.offer(value) }
+                }
+                return reply.poll(5, TimeUnit.SECONDS) ?: error("No response")
+            }
+            fun waitForPreview() {
+                var status = ""
+                repeat(120) {
+                    status = js("document.querySelector('#status')?.textContent")
+                    if (status == "\"渲染完成\"") return
+                    if (status == "\"渲染失败\"") error("Rendering failed")
+                    Thread.sleep(250)
+                }
+                error("Preview timeout: $status " + js("document.title + document.body?.innerText.slice(0,120)"))
+            }
+            waitForPreview()
+            js("""
+                (() => {
+                  const box = document.querySelector('textarea')
+                  box.value = '<!doctype html><body style="margin:0;background:#123456"><div style="width:50vw;height:100vh;background:red"></div><script>document.body.remove()</script>'
+                  box.dispatchEvent(new Event('input'))
+                  document.querySelector('#save').click()
+                  document.querySelector('#toggle').click()
+                })()
+            """.trimIndent())
+            waitForPreview()
+            val pixels = js("""
+                (() => {
+                  const img = document.querySelector('#stage img')
+                  const canvas = document.createElement('canvas')
+                  canvas.width = img.naturalWidth
+                  canvas.height = img.naturalHeight
+                  const ctx = canvas.getContext('2d')
+                  ctx.drawImage(img, 0, 0)
+                  return [canvas.width,canvas.height,...ctx.getImageData(539,1400,2,1).data]
+                })()
+            """.trimIndent())
+            Log.i("OfflineTest", pixels)
+            assertEquals("[1080,1440,255,0,0,255,18,52,86,255]", pixels)
+            assertEquals("true", js("document.querySelector('textarea').hidden"))
+            js("document.querySelector('#export').click()")
+            assertEquals("\"导出成功\"", js("document.querySelector('#status').textContent"))
+        }
+    }
+}
