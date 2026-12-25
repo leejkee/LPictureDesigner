@@ -101,6 +101,8 @@ test('project CSS, local JS, alpha, long output and explicit overrides', async t
     const png = PNG.sync.read(await chromiumRenderer.renderToPng(dir, { scripts }))
     assert.deepEqual([png.width, png.height], [160, scripts ? 300 : 200])
     assert.deepEqual([...png.data.subarray(0, 4)], [255, 0, 0, 255])
+    const bottom = (png.height - 1) * png.width * 4
+    assert.deepEqual([...png.data.subarray(bottom, bottom + 4)], [255, 0, 0, 255])
     assert.equal(png.data.at(-1), 0)
   }
   const fixed = PNG.sync.read(await chromiumRenderer.renderToPng(dir, { fullPage: false, scale: 1 }))

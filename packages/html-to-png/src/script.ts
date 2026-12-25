@@ -39,20 +39,41 @@ export async function renderScript(html: string, options: PngOptions, launch: La
     phase = '加载文档'
     await page.goto(entry)
     phase = '等待布局'
+    let outputHeight = height
     if (options.fullPage) {
-      await page.waitForFunction(() => document.documentElement.dataset.height || document.documentElement.dataset.render)
+      // A clipped cross-origin child may not receive animation frames. Once the
+      // child has decoded assets and reported a stable height, expose it fully
+      // and observe layout from the trusted outer document.
+      const measured = await page.waitForFunction(() => document.documentElement.dataset.height ||
+        (document.documentElement.dataset.render === 'failed' && '-1'))
+      outputHeight = Number(await measured.jsonValue())
+      if (outputHeight === -1) throw new Error('脚本、内嵌资源或布局无效')
+      validateSize(width, outputHeight, scale)
+      phase = '调整视口'
+      await page.setViewportSize({ width, height: outputHeight })
       phase = '等待绘制'
+      await page.waitForFunction(h => innerHeight === h, outputHeight)
+      const ready = await page.evaluate(async expected => {
+        const frame = document.querySelector('iframe')!
+        for (let i = 0; i < 5; i++) {
+          await new Promise(requestAnimationFrame)
+          if (frame.offsetHeight !== expected || document.documentElement.dataset.render === 'failed') return false
+        }
+        return true
+      }, outputHeight)
+      if (!ready) throw new Error('脚本绘制失败或长图尺寸不一致')
+    } else {
+      const result = await page.waitForFunction(() => document.documentElement.dataset.render)
+      if (await result.jsonValue() !== 'ready') throw new Error('脚本、内嵌资源或布局无效')
     }
-    const result = await page.waitForFunction(() => document.documentElement.dataset.render)
-    if (await result.jsonValue() !== 'ready') throw new Error('脚本、内嵌资源或布局无效')
-    const outputHeight = options.fullPage ? await page.evaluate(() => Number(document.documentElement.dataset.height)) : height
-    validateSize(width, outputHeight, scale)
-    // The child already has its final dimensions. Grow only the outer viewport,
-    // leaving the document isolated and avoiding a second full-page layout.
-    phase = '调整视口'
-    if (outputHeight !== height) await page.setViewportSize({ width, height: outputHeight })
     phase = '截取 PNG'
-    return await page.screenshot({ type: 'png', omitBackground: options.transparent })
+    const png = await page.screenshot({
+      type: 'png', omitBackground: options.transparent,
+      fullPage: true, clip: { x: 0, y: 0, width, height: outputHeight },
+    })
+    if (png.readUInt32BE(16) !== width * scale || png.readUInt32BE(20) !== outputHeight * scale)
+      throw new Error('PNG 尺寸与画布不一致')
+    return png
   } catch (error) {
     if (timedOut) throw new Error('脚本渲染超时（' + phase + '）')
     throw error
