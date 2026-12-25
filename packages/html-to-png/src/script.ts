@@ -13,8 +13,7 @@ export async function renderScript(html: string, options: PngOptions, launch: La
   const shell = template.replace('{{SOURCE}}', () => source)
   const browser = await chromium.launch({
     ...launch,
-    args: ['--disable-background-networking', '--force-webrtc-ip-handling-policy=disable_non_proxied_udp',
-      '--js-flags=--max-old-space-size=128'],
+    args: ['--disable-background-networking', '--force-webrtc-ip-handling-policy=disable_non_proxied_udp'],
   })
   let timedOut = false
   const timer = setTimeout(() => {
@@ -26,8 +25,18 @@ export async function renderScript(html: string, options: PngOptions, launch: La
       viewport: { width, height }, deviceScaleFactor: scale, offline: true,
       serviceWorkers: 'block', acceptDownloads: false,
     })
-    await page.context().route('**/*', route => route.abort())
-    await page.setContent(shell)
+    const entry = 'https://preview.invalid/index.html'
+    let loaded = false
+    await page.context().route('**/*', route => {
+      const request = route.request()
+      if (loaded || request.url() !== entry || !request.isNavigationRequest()) return route.abort()
+      loaded = true
+      return route.fulfill({
+        contentType: 'text/html; charset=utf-8', body: shell,
+        headers: { 'Content-Security-Policy': "frame-src 'self'; base-uri 'none'; form-action 'none'" },
+      })
+    })
+    await page.goto(entry)
     const result = await page.waitForFunction(() => document.documentElement.dataset.render)
     if (await result.jsonValue() !== 'ready') throw new Error('脚本、内嵌资源或布局无效')
     return await page.screenshot({ type: 'png', omitBackground: options.transparent })
