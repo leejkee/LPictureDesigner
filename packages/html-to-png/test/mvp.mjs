@@ -89,12 +89,21 @@ try {
       scriptsEnabled: () => scripts,
       setScriptsEnabled: enabled => { scripts = enabled },
       request(id, op, args) {
-        const { path, data } = JSON.parse(args)
-        window.store ??= {}
-        if (op === 'write') window.store[path] = data
+        const { path, data, root } = JSON.parse(args)
+        window.stores ??= { root: {}, work: {}, second: {} }
+        const store = window.stores[root]
+        if (op === 'directory') return window.onWorkspace(id, { value: window.picked })
+        if (!store) return window.onWorkspace(id, { error: '目录已失效' })
+        if (op === 'createDirectory') {
+          const key = root + '/' + path
+          if (window.stores[key]) return window.onWorkspace(id, { error: '已有同名文件或目录' })
+          window.stores[key] = {}
+          return window.onWorkspace(id, { value: key })
+        }
+        if (op === 'write') store[path] = data
         if (path === 'index.html' && op === 'write') window.source = new TextDecoder().decode(Uint8Array.from(atob(data), c => c.charCodeAt(0)))
-        const value = { directory: 'root', list: [], mkdir: true, info: { directory: true },
-          read: window.store[path], write: true, exists: path in window.store }[op]
+        const value = { list: [], mkdir: true, info: { name: root, directory: true },
+          read: store[path], write: true, exists: path in store }[op]
         window.onWorkspace(id, { value })
       },
       render: (id, html, enabled, options) => window.jobs.push({ id, enabled, canvas: JSON.parse(options) }),
@@ -105,6 +114,9 @@ try {
     route.fulfill({ contentType: 'image/png', body: Buffer.from(expected) }))
   await page.reload()
   await page.waitForFunction(() => window.jobs.length === 1)
+  await page.getByText('选择工作区目录').click()
+  await page.getByText('暂时跳过').click()
+  await page.evaluate(() => { window.picked = 'root' })
   await page.click('#open-settings')
   assert.ok(await page.isChecked('#scripts'))
   await page.uncheck('#scripts')
@@ -157,6 +169,47 @@ try {
   await page.waitForFunction(() => window.jobs.length === 5)
   assert.equal(await input.inputValue(), await page.evaluate(() => window.source))
   assert.equal(await page.evaluate(() => window.jobs.at(-1).canvas.width), 320)
+  await page.evaluate(() => window.onPngReady(5, true))
+  await status('渲染完成')
+  await page.click('#project')
+  await page.evaluate(() => { window.picked = 'work' })
+  await page.getByText('选择工作区', { exact: true }).click()
+  await page.getByText('工作区 · work').waitFor()
+  const create = async name => {
+    page.once('dialog', dialog => dialog.accept(name))
+    await page.getByText('新建项目').click()
+  }
+  await create('../越界')
+  await page.getByText(/请使用有效的文件夹名称/).waitFor()
+  await create('旅行海报')
+  await page.waitForFunction(() => window.jobs.length === 6)
+  await page.evaluate(() => window.onPngReady(6, true))
+  await status('渲染完成')
+  assert.deepEqual(await page.evaluate(() => Object.keys(window.stores['work/旅行海报']).sort()),
+    ['index.html', 'project.json', 'script.js', 'style.css'])
+  await page.click('#project')
+  await create('旅行海报')
+  await page.getByText(/已有同名文件或目录/).waitFor()
+  await page.evaluate(() => { window.picked = 'second' })
+  await page.getByText('更换工作区').click()
+  await page.getByText('工作区 · second').waitFor()
+  await page.click('#done')
+  await input.fill('<main>original project</main>')
+  await page.waitForFunction(() => window.jobs.length === 7)
+  await page.evaluate(() => window.onPngReady(7, true))
+  await status('渲染完成')
+  await page.click('#save')
+  await page.getByText('项目已保存').waitFor()
+  assert.equal(await page.evaluate(() => atob(window.stores['work/旅行海报']['index.html'])), '<main>original project</main>')
+  assert.deepEqual(await page.evaluate(() => window.stores.second), {})
+  await page.reload()
+  await page.getByText('继续使用上次的工作区').click()
+  await page.getByText('工作区 · second').waitFor()
+  await page.evaluate(() => localStorage.setItem('workspace', 'expired'))
+  await page.reload()
+  await page.getByText('继续使用上次的工作区').click()
+  await page.getByText(/无法访问工作区/).waitFor()
+  await page.getByText('暂时跳过').click()
   console.log('Android viewport MVP flow passed')
 } finally {
   server.kill()

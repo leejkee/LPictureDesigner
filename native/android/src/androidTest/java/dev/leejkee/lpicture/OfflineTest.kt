@@ -50,6 +50,20 @@ class OfflineTest {
                 assertEquals("\"选择工作区\"", js("document.querySelector('#title').textContent"))
                 js("document.querySelector('#done').click()")
             }
+            // Exercise the real picker request and cancel without changing the active document.
+            val cancelled = instrumentation.addMonitor(IntentFilter(Intent.ACTION_OPEN_DOCUMENT_TREE),
+                Instrumentation.ActivityResult(Activity.RESULT_CANCELED, null), true)
+            try {
+                js("Array.from(document.querySelectorAll('#panel button')).find(b => b.textContent === '选择工作区目录').click()")
+                for (attempt in 1..50) {
+                    if (cancelled.hits == 1 && js("!document.querySelector('#panel button:disabled')") == "true") break
+                    Thread.sleep(100)
+                }
+                assertEquals(1, cancelled.hits)
+                assertEquals("true", js("document.querySelector('#tools').open && !document.querySelector('#panel button:disabled')"))
+            } finally {
+                instrumentation.removeMonitor(cancelled)
+            }
             skipWorkspace()
             fun toggleScripts() {
                 js("document.querySelector('#open-settings').click()")

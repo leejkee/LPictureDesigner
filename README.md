@@ -9,6 +9,8 @@ Android 12+ 和 Windows 桌面应用均可在本机渲染并导出 PNG。Android
 
 Windows 和 Android 启动时会提示选择工作区。选择一个可写目录，或继续使用上次的工作区。点击「新建项目」并输入名称，例如「旅行海报」，应用会创建 `工作区/旅行海报/`，初始化项目文件和素材目录，并打开新项目。工作区可以包含其他文件，遇到同名文件或目录时会提示换名。
 
+Android 通过系统选择器持久授权本地可写目录。目录被移动、删除或撤销授权后，请重新选择。无需全盘存储权限。
+
 选择「暂时跳过」可继续编辑临时文档。之后可在「项目」中选择或更换工作区。更换工作区只影响新建项目，已有项目保留在原位置。「另存为项目」仍需单独选择空文件夹。
 
 ## Windows 桌面应用
@@ -84,7 +86,7 @@ cd native/android
 ./gradlew :connectedDebugAndroidTest
 ```
 
-Windows 使用 `gradlew.bat`。APK 位于 `native/android/build/outputs/apk/debug/`，渲染库 AAR 位于 `native/android/renderer/build/outputs/aar/`。最后一步需要设备或模拟器。CI 运行 Android 12 模拟器测试，检查无联网权限、PNG 尺寸、像素、脚本隔离、设置持久化与 PNG 写入。
+Windows 使用 `gradlew.bat`。APK 位于 `native/android/build/outputs/apk/debug/`，渲染库 AAR 位于 `native/android/renderer/build/outputs/aar/`。最后一步需要设备或模拟器。CI 运行 Android 12 模拟器测试，检查目录选择取消、工作区子目录读写与重名保护、无联网权限、PNG 尺寸、像素、脚本隔离、设置持久化与 PNG 写入。
 
 浏览器开发仍可运行 `pnpm mvp` 和原有同源 `POST /render` 服务。Android 包使用本机 Kotlin 渲染，字体和部分 CSS 滤镜可能与桌面 Chromium 存在差异。
 

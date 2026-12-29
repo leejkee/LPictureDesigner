@@ -14,6 +14,8 @@ import java.util.UUID
 
 /** All methods run on the storage queue. Only opaque handles cross the GUI bridge. */
 class Workspace(context: Context) {
+    private val reserved = Regex("""(con|prn|aux|nul|com[1-9¹²³]|lpt[1-9¹²³]) *([.].*)?""", RegexOption.IGNORE_CASE)
+
     private val resolver = context.contentResolver
     private val roots = context.getSharedPreferences("directories", Context.MODE_PRIVATE)
     private val imports = mutableMapOf<String, Uri>()
@@ -30,8 +32,13 @@ class Workspace(context: Context) {
             val uri = requireNotNull(intent.data)
             require(uri.scheme == "content" && Docs.isTreeUri(uri))
             val flags = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
-            resolver.takePersistableUriPermission(uri, flags and intent.flags)
-            return remember(uri)
+            require(intent.flags and flags == flags) { "请授予目录读写权限" }
+            val tree = Docs.buildTreeDocumentUri(requireNotNull(uri.authority), Docs.getTreeDocumentId(uri))
+            require(uri == tree) { "请选择工作区或项目目录" }
+            // Validate before retaining the grant. A picker may return a read-only provider.
+            inspectDirectory(document(tree))
+            resolver.takePersistableUriPermission(tree, flags)
+            return remember(tree)
         }
         val clip = intent.clipData
         val uris = if (clip != null) List(clip.itemCount) { clip.getItemAt(it).uri } else listOf(intent.data)
@@ -53,6 +60,25 @@ class Workspace(context: Context) {
         fun json() = JSONObject().put("name", name).put("directory", directory).put("size", size)
     }
 
+    // A persisted project URI is a document inside a tree. Rebuilding it from
+    // the tree ID alone would silently redirect saves to the workspace root.
+    private fun document(uri: Uri): Uri {
+        require(uri.scheme == "content" && Docs.isTreeUri(uri)) { "目录授权已失效，请重新选择" }
+        val treeId = Docs.getTreeDocumentId(uri)
+        val tree = Docs.buildTreeDocumentUri(requireNotNull(uri.authority), treeId)
+        val id = if (uri == tree) treeId else Docs.getDocumentId(uri)
+        return Docs.buildDocumentUriUsingTree(tree, id)
+    }
+
+    private fun inspectDirectory(uri: Uri): Entry {
+        val columns = arrayOf(Doc.COLUMN_DISPLAY_NAME, Doc.COLUMN_MIME_TYPE, Doc.COLUMN_FLAGS)
+        return requireNotNull(resolver.query(uri, columns, null, null, null)) { "无法访问目录，请重新选择" }.use {
+            require(it.moveToFirst() && it.getString(1) == Doc.MIME_TYPE_DIR) { "目录已失效，请重新选择" }
+            require(it.getInt(2) and Doc.FLAG_DIR_SUPPORTS_CREATE != 0) { "请选择可写入的目录" }
+            Entry(uri, it.getString(0).orEmpty(), true, 0)
+        }
+    }
+
     private fun children(parent: Uri): List<Entry> {
         val uri = Docs.buildChildDocumentsUriUsingTree(parent, Docs.getDocumentId(parent))
         val columns = arrayOf(Doc.COLUMN_DOCUMENT_ID, Doc.COLUMN_DISPLAY_NAME, Doc.COLUMN_MIME_TYPE, Doc.COLUMN_SIZE)
@@ -67,7 +93,9 @@ class Workspace(context: Context) {
     }
 
     private fun valid(name: String): String {
-        require(name.isNotBlank() && name !in listOf(".", "..") && name.none { it in "/\\:" || it.code < 32 })
+        require(name.isNotBlank() && name !in listOf(".", "..") && name.none { it in "/\\:" || it.code < 32 }) {
+            "名称不能为空或包含路径分隔符"
+        }
         return name
     }
 
@@ -101,7 +129,8 @@ class Workspace(context: Context) {
             else -> "application/octet-stream"
         }
         val uri = checkNotNull(Docs.createDocument(resolver, parent.uri, type, name))
-        check(find(root, path)?.uri == uri) { "存储服务修改了文件名" }
+        val created = find(root, path)
+        require(created?.uri == uri && created.directory == directory) { "存储服务修改了文件名，请检查目录后重试" }
         return uri
     }
 
@@ -130,20 +159,26 @@ class Workspace(context: Context) {
             "font" -> return encoded(fonts.read(args.getString("key")))
             "import" -> return encoded(read(requireNotNull(imports[args.getString("key")])))
         }
-        val tree = Uri.parse(requireNotNull(roots.getString(args.getString("root"), null)))
-        // Child projects retain the workspace tree grant and their own document ID.
-        val root = if (tree.pathSegments.size == 2) Docs.buildDocumentUriUsingTree(tree, Docs.getTreeDocumentId(tree)) else tree
+        val handle = requireNotNull(roots.getString(args.getString("root"), null)) { "目录授权已失效，请重新选择" }
+        val root = document(Uri.parse(handle))
         val path = args.optString("path")
-        if (op == "createDirectory") return remember(create(root, valid(path), true))
-        if (op == "info" && path.isEmpty()) {
-            return checkNotNull(resolver.query(root, arrayOf(Doc.COLUMN_DISPLAY_NAME, Doc.COLUMN_MIME_TYPE), null, null, null)).use {
-                check(it.moveToFirst() && it.getString(1) == Doc.MIME_TYPE_DIR)
-                Entry(root, it.getString(0) ?: "", true, 0).json()
+        if (op == "info" && path.isEmpty()) return inspectDirectory(root).json()
+        if (op == "createDirectory") {
+            val name = valid(path.trim())
+            require(!name.endsWith('.') && !reserved.matches(name) && name.none { it in """*?"<>|""" }) {
+                "请使用有效的项目文件夹名称"
             }
+            inspectDirectory(root)
+            return remember(create(root, name, true))
         }
+        require(path.isNotEmpty() || op == "list") { "不能操作工作区根目录" }
         val file = find(root, path)
         if (op == "exists") return file != null
-        if (op == "mkdir") return if (file == null) create(root, path, true).let { true } else file.directory
+        if (op == "mkdir") {
+            require(file == null) { "已有同名文件或目录，请换一个名称" }
+            create(root, path, true)
+            return true
+        }
         if (op == "write") {
             val bytes = Base64.decode(args.getString("data"), Base64.DEFAULT)
             require(file == null || !file.directory)

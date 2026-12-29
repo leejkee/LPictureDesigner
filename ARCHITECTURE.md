@@ -74,5 +74,6 @@
 ### MVP-002 离线项目
 
 - TypeScript 的 projects、assets 和 canvas 模块管理项目、素材和画布。platform/workspace 通过 Dialog、Directory、Fonts 接口调用宿主。Android 的 storage AAR 在串行工作队列访问 DocumentsContract 和 SystemFonts。持久目录授权使用不透明标识，临时文件选择仅保留最近一批。
+- Android 工作区持久化系统选择器授予的目录树 URI，新建项目单独记录同一授权树内的文档 URI。切换工作区只影响新建项目，读取和保存始终按项目标识定位。
 - html-to-png/project 提供项目格式校验与资源解析。parse5 在编辑器 DOM 之外解析 HTML，CSS 使用 postcss-value-parser。仅将显式引用的本地资源内嵌到渲染副本。脚本不能回调文件系统。项目不能覆盖用户的脚本开关。
 - GUI 与 CLI 直接调用 ImageRenderer。CLI 使用 Chromium 适配器，Android 通过消息桥传递画布参数，脚本服务只接收内存文档和渲染参数。静态长图仅由外层测量高度，子框架没有脚本权限。Android 在分配位图前校验实际输出尺寸和进程内存上限。

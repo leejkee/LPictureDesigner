@@ -17,6 +17,8 @@ import dev.leejkee.renderer.RenderSize
 import java.util.concurrent.atomic.AtomicReference
 
 private const val EXPORT_PNG = 100
+private const val PICK_DIRECTORY = 101
+private const val PICK_FILES = 102
 private const val HOME = "https://appassets.androidplatform.net/"
 private val assetPath = Regex("assets/[a-zA-Z0-9_-]+\\.(js|css)")
 
@@ -61,7 +63,11 @@ class MainActivity : Activity() {
                 try {
                     check(pickerId == null)
                     val directory = op == "directory"
-                    val intent = if (directory) Intent(Intent.ACTION_OPEN_DOCUMENT_TREE) else {
+                    val intent = if (directory) Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).apply {
+                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION or
+                            Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION or Intent.FLAG_GRANT_PREFIX_URI_PERMISSION)
+                        putExtra(Intent.EXTRA_LOCAL_ONLY, true)
+                    } else {
                         val args = JSONObject(json)
                         val types = args.getJSONArray("types")
                         Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
@@ -71,7 +77,7 @@ class MainActivity : Activity() {
                             putExtra(Intent.EXTRA_ALLOW_MULTIPLE, args.optBoolean("multiple"))
                         }
                     }
-                    startActivityForResult(intent, if (directory) 101 else 102)
+                    startActivityForResult(intent, if (directory) PICK_DIRECTORY else PICK_FILES)
                     pickerId = id
                 } catch (e: Exception) {
                     respondTo(id) { throw e }
@@ -130,12 +136,15 @@ class MainActivity : Activity() {
 
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
-        if (requestCode in 101..102) {
+        if (requestCode == PICK_DIRECTORY || requestCode == PICK_FILES) {
             val id = pickerId ?: return
             pickerId = null
             respondTo(id) {
                 if (resultCode == RESULT_CANCELED) null
-                else workspace.select(requireNotNull(data), requestCode == 101)
+                else {
+                    require(resultCode == RESULT_OK && data != null) { "选择失败，请重试" }
+                    workspace.select(data, requestCode == PICK_DIRECTORY)
+                }
             }
             return
         }
