@@ -1,4 +1,5 @@
 import { encode } from '@lpicturedesigner/html-to-png/project'
+import { windows, windowsRequest } from './windows'
 
 export interface FileInfo { name: string; directory: boolean; size: number }
 export interface SystemFont {
@@ -27,6 +28,7 @@ window.onWorkspace = (id, reply) => {
   pending.delete(id)
 }
 function request<T>(op: string, args: object = {}) {
+  if (windows) return windowsRequest<T>(op, args)
   return new Promise<T>((resolve, reject) => {
     const id = ++sequence
     pending.set(id, ({ value, error }) => error ? reject(new Error(error)) : resolve(value as T))
@@ -42,7 +44,7 @@ function decode(data: string) {
   return Uint8Array.from(atob(data), char => char.charCodeAt(0))
 }
 
-export const native = !!window.LPictureAndroid?.request
+export const native = windows || !!window.LPictureAndroid?.request
 export const dialog: Dialog = {
   directory: () => request('directory'),
   select: (types, multiple = false) => request('select', { types, multiple }),
@@ -65,6 +67,7 @@ export function directory(root: string) {
     info: (path: string) => request<FileInfo>('info', { root, path }),
     exists: (path: string) => request<boolean>('exists', { root, path }),
     mkdir: (path: string) => request<boolean>('mkdir', { root, path }),
+    createDirectory: (name: string) => request<string>('createDirectory', { root, path: name }),
     remove: (path: string) => request<boolean>('delete', { root, path }),
     rename: (path: string, name: string) => request<boolean>('rename', { root, path, name }),
     copy: (path: string, target: string) => request<boolean>('copy', { root, path, target }),

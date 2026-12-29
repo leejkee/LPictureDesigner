@@ -1,9 +1,33 @@
 # LPictureDesigner
 
 LLM 驱动的图片海报设计工具，使用静态 HTML、CSS、SVG 和本地资源构建图片内容。
-当前产品 MVP-002 面向 Android 12+。手机端独立渲染并展示 PNG，Android 默认启用受限 JavaScript。
+Android 12+ 和 Windows 桌面应用均可在本机渲染并导出 PNG。Android 默认启用受限 JavaScript，Windows 默认关闭。
 
 应用目标平台为 Android 12（API 31）及以上版本、Windows 10 和 Windows 11。
+
+## 工作区与项目
+
+Windows 和 Android 启动时会提示选择工作区。选择一个可写目录，或继续使用上次的工作区。点击「新建项目」并输入名称，例如「旅行海报」，应用会创建 `工作区/旅行海报/`，初始化项目文件和素材目录，并打开新项目。工作区可以包含其他文件，遇到同名文件或目录时会提示换名。
+
+选择「暂时跳过」可继续编辑临时文档。之后可在「项目」中选择或更换工作区。更换工作区只影响新建项目，已有项目保留在原位置。「另存为项目」仍需单独选择空文件夹。
+
+## Windows 桌面应用
+
+Windows 10 / 11 x64 需要安装 [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/)。解压完整的 `LPictureDesigner-Windows-x64.zip`，运行目录中的 `LPictureDesigner.exe`。应用使用随包提供的界面和 DLL，运行时无需 Node.js 或本地服务器。
+
+从「项目」打开已有项目目录，或将临时文档另存到空文件夹。项目结构和素材限制与下文 Android 离线项目相同。请使用本机普通目录，项目路径不支持网络共享和目录联接。最近项目和脚本偏好保存在当前 Windows 用户的配置中。系统字体标识仅适用于本机。点击「导出」选择保存位置，写入当前预览的 PNG。只对可信文档开启实验脚本。
+
+### 构建和测试
+
+准备 Visual Studio 2022 的「使用 C++ 的桌面开发」工作负载、Windows SDK、CMake 3.24+、Node.js 24 和 pnpm。在仓库根目录执行以下命令。首次配置会下载并校验 WebView2 SDK 和 nlohmann/json。
+
+```powershell
+pnpm install --frozen-lockfile
+pnpm build:windows
+pnpm test:windows
+```
+
+可执行文件位于 `native/windows/build/Release/`，便携包位于 `native/windows/build/LPictureDesigner-Windows-x64.zip`。测试需要交互式桌面，会打开应用窗口，使用独立 WebView2 配置和临时项目，结束时移除测试项目的注册表标识。
 
 ## Android 测试包
 
@@ -27,7 +51,7 @@ GitHub Actions 在推送和创建或更新拉取请求时运行相同检查。
 
 ## MVP-002 · Android 离线项目
 
-- 点击「项目」新建或另存为，选择空文件夹。打开已有项目请选择包含 project.json 的目录。可以从最近列表重新打开，系统授权失效时重新选择目录。导入 HTML 仅读取一个文件，另存为后再导入关联素材。
+- 点击「项目」新建项目，或选择包含 project.json 的目录打开已有项目。可以从最近列表重新打开，系统授权失效时重新选择目录。导入 HTML 仅读取一个文件，另存为后再导入关联素材。
 - 项目包含 project.json、index.html、style.css、script.js、assets/images、assets/fonts。保存时有可用预览就生成 preview.png。HTML 编辑与画布修改需点保存。素材操作直接写入磁盘，重名导入追加序号，改名或删除后手动更新引用。
 - 「素材」可导入 PNG、JPEG、WebP、SVG。「字体」可试字并插入系统字体或项目 TTF、OTF、TTC。系统标识仅适用于本机，跨设备请使用有授权的项目字体。字体集合由 WebView 选择默认字形。过大的系统字体只能通过可用的 CSS 字体族名称引用。
 - 在 HTML 使用相对路径，例如 `<img src="assets/images/photo.png">`。支持 link 样式表、CSS url()、@font-face 和开启脚本后引用的本地 script。解析器将引用内嵌到临时副本，原始源码不变。暂不解析 CSS @import、srcset 或 JS 动态拼接的路径。禁用联网，无 CDN 回退。单文件和展开后的渲染输入均限制 8 MiB。
@@ -103,7 +127,7 @@ const png = await chromiumRenderer.renderToPng('poster/index.html', {
 
 - `apps/gui/` 包含原生 HTML、CSS 和 TypeScript 界面，由 Vite 构建。
 - `packages/` 预留给平台无关的应用逻辑、平台接口和各平台的 TypeScript 适配器。
-- `native/windows/` 和 `native/android/` 分别预留给独立构建的 C++ DLL 和 Kotlin AAR。
+- `native/windows/` 和 `native/android/` 分别包含 Windows C++ 宿主与 DLL、Android Kotlin 宿主与 AAR。
 
 预留目录随首个模块创建。原生构建的临时输出放在各自的 `build/` 下。
 提交依赖变更时一并提交 `pnpm-lock.yaml`。本地配置放在 `.env.local`，

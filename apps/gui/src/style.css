@@ -103,6 +103,15 @@ dialog input[type=checkbox] { width: 20px; height: 20px; accent-color: #126958; 
 #panel .sample { font-size: 22px; }
 #panel input { width: 100%; max-width: 100%; margin-top: 8px; }
 #hint { overflow-wrap: anywhere; max-width: 100%; }
+.windows button:enabled:hover { background-color: #12695816; }
+.windows #export:enabled:hover, .windows #apply:hover { background-color: #094d40; }
+@media (min-width: 900px) {
+  .windows main { flex-direction: row; }
+  .windows #editor { display: flex; flex-direction: column; width: 38%; }
+  .windows #editor:has(textarea[hidden]) { width: auto; }
+  .windows textarea { flex: 1; width: 100%; min-height: 0; font-family: Consolas, monospace; }
+  .windows #canvas { min-width: 0; }
+}
 @media (max-width: 380px) {
   #canvas .bar { gap: 3px; }
   nav { gap: 0; }

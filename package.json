@@ -8,6 +8,8 @@
   "scripts": {
     "dev": "pnpm mvp",
     "build": "pnpm -r build",
+    "build:windows": "pnpm build && cmake -S native/windows -B native/windows/build -G \"Visual Studio 17 2022\" -A x64 && cmake --build native/windows/build --config Release --parallel && cpack --config native/windows/build/CPackConfig.cmake -C Release -B native/windows/build",
+    "test:windows": "node native/windows/smoke.mjs",
     "check": "pnpm -r typecheck && pnpm build",
     "png": "node packages/html-to-png/src/cli.ts",
     "test:png": "pnpm --filter @lpicturedesigner/html-to-png test",

@@ -7,7 +7,10 @@
 </style>
 <textarea hidden id="source">{{SOURCE}}</textarea>
 <script>
-(() => {
+function startPreview(nonce = '') {
+  // WebView2 may suspend animation frames for an offscreen controller.
+  const offscreen = document.documentElement.hasAttribute('data-defer')
+  const paint = offscreen ? callback => setTimeout(callback, 32) : requestAnimationFrame
   const frame = document.createElement('iframe')
   frame.sandbox = 'allow-scripts'
   frame.width = innerWidth
@@ -20,7 +23,7 @@
     if (h === -1) return mark('failed')
     if (resizing) {
       if (h === 'painted') {
-        requestAnimationFrame(() => requestAnimationFrame(() => mark('ready')))
+        paint(() => paint(() => mark('ready')))
       }
       return
     }
@@ -38,7 +41,8 @@
   })
 
   // The child has an opaque origin. Only send a scalar layout measurement.
-  function measure() {
+  function measure(offscreen) {
+    const paint = offscreen ? callback => setTimeout(callback, 32) : requestAnimationFrame
     const fail = () => parent.postMessage(-1, '*')
     addEventListener('message', event => {
       if (event.source !== parent || !event.data?.targetHeight) return
@@ -46,13 +50,16 @@
       function painted() {
         if (Math.abs(innerHeight - event.data.targetHeight) <= 1 && ++frames >= 3) {
           parent.postMessage('painted', '*')
-        } else requestAnimationFrame(painted)
+        } else paint(painted)
       }
-      requestAnimationFrame(painted)
+      paint(painted)
     })
     addEventListener('error', fail)
     addEventListener('unhandledrejection', fail)
-    addEventListener('securitypolicyviolation', fail)
+    addEventListener('securitypolicyviolation', event => {
+      if (event.blockedURI === 'inline' && event.effectiveDirective.startsWith('script-src')) return
+      fail()
+    })
     addEventListener('load', async () => {
       try {
         let previous = 0, stable = 0
@@ -70,12 +77,14 @@
     }, { once: true })
   }
 
-  const policy = "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; font-src data:; base-uri 'none'; form-action 'none'"
+  const scripts = nonce ? "'nonce-" + nonce + "'" : "'unsafe-inline'"
+  const policy = "default-src 'none'; script-src " + scripts + "; style-src 'unsafe-inline'; img-src data:; font-src data:; base-uri 'none'; form-action 'none'"
   const source = document.getElementById('source')
   const html = source.value.replace(/^\s*<!doctype html\s*>/i, '')
   source.remove()
   frame.srcdoc = '<!doctype html><meta http-equiv="Content-Security-Policy" content="' + policy +
-    '"><script>(' + measure.toString() + ')()<\/script>' + html
+    '"><script nonce="' + nonce + '">(' + measure.toString() + ')(' + offscreen + ')<\/script>' + html
   document.body.append(frame)
-})()
+}
+if (!document.documentElement.hasAttribute('data-defer')) startPreview()
 </script>

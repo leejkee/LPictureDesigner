@@ -8,6 +8,7 @@ const manifest = 'project.json'
 const folders = ['assets', 'assets/images', 'assets/fonts']
 type Recent = { root: string; name: string }
 let current: Recent | undefined
+let workspace: Recent | undefined
 let saved = ''
 let busy = false
 let refresh: () => void
@@ -70,14 +71,35 @@ export async function saveDraft() {
   saved = snapshot
 }
 
+async function selectWorkspace(root?: string) {
+  root ??= await dialog.directory() ?? undefined
+  if (!root) return false
+  try {
+    const info = await directory(root).info('')
+    if (!info.directory) throw new Error()
+    workspace = { root, name: info.name || '工作区' }
+    localStorage.setItem('workspace', root)
+    return true
+  } catch {
+    throw new Error('无法访问工作区，请重新选择目录')
+  }
+}
+
 async function create(fresh: boolean) {
-  const name = prompt('项目名称', current && !fresh ? current.name + ' 副本' : '新作品')?.trim()
-  if (!name) return
-  message.textContent = '请选择或创建一个空文件夹'
-  const root = await dialog.directory()
+  if (fresh && !workspace && !await selectWorkspace()) return
+  const raw = prompt('项目名称', current && !fresh ? current.name + ' 副本' : '新作品')
+  if (raw === null) return
+  const name = raw.trim()
+  if (!name) throw new Error('请输入项目名称')
+  if (fresh && (/[\\/:*?"<>|\x00-\x1f]|\.$/.test(name) ||
+      /^(con|prn|aux|nul|com[1-9¹²³]|lpt[1-9¹²³]) *(\.|$)/i.test(name))) {
+    throw new Error('请使用有效的文件夹名称，不能包含路径、保留名称或结尾的句点')
+  }
+  if (!fresh) message.textContent = '请选择或创建一个空文件夹'
+  const root = fresh ? await directory(workspace!.root).createDirectory(name) : await dialog.directory()
   if (!root) return
   const dir = directory(root)
-  if ((await dir.list()).length) throw new Error('请使用空文件夹，避免覆盖原文件')
+  if (!fresh && (await dir.list()).length) throw new Error('请使用空文件夹，避免覆盖原文件')
   const previous = fresh ? undefined : folder()
   for (const path of folders) await dir.mkdir(path)
   for (const path of ['style.css', 'script.js']) {
@@ -133,10 +155,13 @@ export function projects(edit: () => void) {
   if (!native) return
   saved = key()
   byId('project').hidden = false
-  byId('project').onclick = () => {
+  function showProjects() {
     openTools(current?.name ?? '临时文档')
-    message.textContent = '新建和另存为时，请选择空文件夹。'
+    message.textContent = workspace ? '工作区 · ' + workspace.name : '新建项目前请选择工作区目录。'
     action('新建项目', async () => { if (leave()) await create(true) })
+    action(workspace ? '更换工作区' : '选择工作区', async () => {
+      if (await selectWorkspace()) showProjects()
+    })
     action('打开项目目录', async () => { if (leave()) await open(await dialog.directory()) })
     action('导入单个 HTML', async () => {
       if (!leave()) return
@@ -157,4 +182,15 @@ export function projects(edit: () => void) {
       }).catch(() => {})
     }
   }
+  byId('project').onclick = showProjects
+  openTools('选择工作区')
+  message.textContent = '新建项目时，将在工作区中自动创建与项目同名的文件夹。'
+  const previous = localStorage.getItem('workspace')
+  if (previous) action('继续使用上次的工作区', async () => {
+    if (await selectWorkspace(previous)) showProjects()
+  })
+  action('选择工作区目录', async () => {
+    if (await selectWorkspace()) showProjects()
+  })
+  action('暂时跳过', () => tools.close())
 }

@@ -19,15 +19,19 @@ class Workspace(context: Context) {
     private val imports = mutableMapOf<String, Uri>()
     private val fonts = DeviceFonts()
 
+    private fun remember(uri: Uri): String {
+        val key = roots.all.entries.firstOrNull { it.value == uri.toString() }?.key ?: UUID.randomUUID().toString()
+        roots.edit().putString(key, uri.toString()).apply()
+        return key
+    }
+
     fun select(intent: Intent, directory: Boolean): Any {
         if (directory) {
             val uri = requireNotNull(intent.data)
             require(uri.scheme == "content" && Docs.isTreeUri(uri))
             val flags = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
             resolver.takePersistableUriPermission(uri, flags and intent.flags)
-            val key = roots.all.entries.firstOrNull { it.value == uri.toString() }?.key ?: UUID.randomUUID().toString()
-            roots.edit().putString(key, uri.toString()).apply()
-            return key
+            return remember(uri)
         }
         val clip = intent.clipData
         val uris = if (clip != null) List(clip.itemCount) { clip.getItemAt(it).uri } else listOf(intent.data)
@@ -83,7 +87,8 @@ class Workspace(context: Context) {
     private fun create(root: Uri, path: String, directory: Boolean): Uri {
         val parent = requireNotNull(find(root, path.substringBeforeLast('/', "")))
         val name = valid(path.substringAfterLast('/'))
-        require(parent.directory && children(parent.uri).none { it.name.equals(name, true) })
+        require(parent.directory)
+        require(children(parent.uri).none { it.name.equals(name, true) }) { "已有同名文件或目录，请换一个名称" }
         val type = if (directory) Doc.MIME_TYPE_DIR else when (name.substringAfterLast('.').lowercase()) {
             "html" -> "text/html"
             "css" -> "text/css"
@@ -126,8 +131,16 @@ class Workspace(context: Context) {
             "import" -> return encoded(read(requireNotNull(imports[args.getString("key")])))
         }
         val tree = Uri.parse(requireNotNull(roots.getString(args.getString("root"), null)))
-        val root = Docs.buildDocumentUriUsingTree(tree, Docs.getTreeDocumentId(tree))
+        // Child projects retain the workspace tree grant and their own document ID.
+        val root = if (tree.pathSegments.size == 2) Docs.buildDocumentUriUsingTree(tree, Docs.getTreeDocumentId(tree)) else tree
         val path = args.optString("path")
+        if (op == "createDirectory") return remember(create(root, valid(path), true))
+        if (op == "info" && path.isEmpty()) {
+            return checkNotNull(resolver.query(root, arrayOf(Doc.COLUMN_DISPLAY_NAME, Doc.COLUMN_MIME_TYPE), null, null, null)).use {
+                check(it.moveToFirst() && it.getString(1) == Doc.MIME_TYPE_DIR)
+                Entry(root, it.getString(0) ?: "", true, 0).json()
+            }
+        }
         val file = find(root, path)
         if (op == "exists") return file != null
         if (op == "mkdir") return if (file == null) create(root, path, true).let { true } else file.directory

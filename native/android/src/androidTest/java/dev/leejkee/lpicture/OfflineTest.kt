@@ -46,6 +46,11 @@ class OfflineTest {
                 error("Preview timeout: $status " + js("document.title + document.body?.innerText.slice(0,120)"))
             }
             waitForPreview()
+            fun skipWorkspace() {
+                assertEquals("\"选择工作区\"", js("document.querySelector('#title').textContent"))
+                js("document.querySelector('#done').click()")
+            }
+            skipWorkspace()
             fun toggleScripts() {
                 js("document.querySelector('#open-settings').click()")
                 assertEquals("false", js("document.querySelector('#settings').hidden"))
@@ -58,6 +63,7 @@ class OfflineTest {
             toggleScripts()
             app.recreate()
             waitForPreview()
+            skipWorkspace()
             assertEquals("false", js("document.querySelector('#scripts').checked"))
             js("""
                 (() => {
