@@ -17,7 +17,8 @@ export function parseProject(text: string) {
   validateSize(width, height, scale)
   if (![1, 2, 4].includes(scale) || typeof transparent !== 'boolean' || typeof fullPage !== 'boolean')
     throw new Error('项目画布参数无效')
-  return project(doc.name, { width, height, scale, transparent, fullPage })
+  return { ...project(doc.name, { width, height, scale, transparent, fullPage }),
+    updatedAt: typeof doc.updatedAt === 'string' ? doc.updatedAt : undefined }
 }
 
 const mime: Record<string, string> = {

@@ -77,3 +77,9 @@
 - Android 工作区持久化系统选择器授予的目录树 URI，新建项目单独记录同一授权树内的文档 URI。切换工作区只影响新建项目，读取和保存始终按项目标识定位。
 - html-to-png/project 提供项目格式校验与资源解析。parse5 在编辑器 DOM 之外解析 HTML，CSS 使用 postcss-value-parser。仅将显式引用的本地资源内嵌到渲染副本。脚本不能回调文件系统。项目不能覆盖用户的脚本开关。
 - GUI 与 CLI 直接调用 ImageRenderer。CLI 使用 Chromium 适配器，Android 通过消息桥传递画布参数，脚本服务只接收内存文档和渲染参数。静态长图仅由外层测量高度，子框架没有脚本权限。Android 在分配位图前校验实际输出尺寸和进程内存上限。
+
+### 外部 Agent 工具
+
+- packages/html-to-png 的 CLI 入口沿用 Chromium 适配器。local-project 在 Node.js 侧限制项目路径和文件大小，校验和渲染复用同一个资源解析函数。原有 pnpm png 调用保留。
+- skills/lpicturedesigner 提供 SKILL.md、项目规范和视觉复核说明。由外部 Agent 直接编辑项目并读取输出。安装命令只写入新技能目录，不改 PATH、模型或应用设置。
+- pnpm pack:cli 将 TypeScript 编译为 JavaScript，按锁文件实际安装的依赖制作可离线安装的 npm 包。Windows 工具包另附 Node.js 及许可证，使用系统浏览器。CI 在仓库之外运行安装测试。

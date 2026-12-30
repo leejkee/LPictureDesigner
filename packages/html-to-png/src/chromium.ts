@@ -5,7 +5,7 @@ import { renderScript } from './script.ts'
 import { chromium, type Browser } from 'playwright-core'
 import { validateSize, type ImageRenderer, type PngOptions } from './index.ts'
 
-import { parseProject, resolveDocument } from './project.ts'
+import { openProject } from './local-project.ts'
 
 const origin = 'https://poster.invalid'
 const policy = [
@@ -17,9 +17,19 @@ const policy = [
   "form-action 'none'",
 ].join('; ')
 
-function browserOptions() {
-  const executablePath = process.env.LPD_BROWSER ||
-    ['/usr/bin/chromium', '/usr/bin/chromium-browser', chromium.executablePath()].find(p => existsSync(p))
+export function browserOptions() {
+  const locations = [
+    '/usr/bin/chromium', '/usr/bin/chromium-browser', '/usr/bin/google-chrome', '/usr/bin/microsoft-edge',
+    '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+    '/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge',
+    chromium.executablePath(),
+  ]
+  if (process.platform === 'win32') {
+    for (const base of [process.env.ProgramFiles, process.env['ProgramFiles(x86)'], process.env.LOCALAPPDATA]) {
+      if (base) locations.push(resolve(base, 'Microsoft/Edge/Application/msedge.exe'), resolve(base, 'Google/Chrome/Application/chrome.exe'))
+    }
+  }
+  const executablePath = process.env.LPD_BROWSER || locations.find(p => existsSync(p))
   return executablePath ? { executablePath } : { channel: 'chrome' }
 }
 
@@ -29,17 +39,8 @@ export const chromiumRenderer: ImageRenderer = {
     validateSize(width, height, scale)
     const input = await realpath(inputPath)
     if ((await stat(input)).isDirectory()) {
-      async function read(path: string) {
-        if (path.startsWith('font://')) throw new Error('请将设备字体替换为项目字体')
-        const file = await realpath(resolve(input, path))
-        const rel = relative(input, file)
-        const info = await stat(file)
-        if (isAbsolute(rel) || rel.startsWith('..' + sep) || !info.isFile() || info.size > 8388608)
-          throw new Error('项目文件无效 ' + path)
-        return readFile(file)
-      }
-      const doc = parseProject((await read('project.json')).toString())
-      const html = await resolveDocument((await read(doc.entry)).toString(), read, !!options.scripts)
+      const { doc, source } = await openProject(input)
+      const html = await source(!!options.scripts)
       const merged = { ...doc.canvas }
       for (const key of Object.keys(merged) as (keyof typeof merged)[]) {
         if (options[key] !== undefined) Object.assign(merged, { [key]: options[key] })
