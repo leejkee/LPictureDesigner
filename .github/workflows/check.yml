@@ -169,3 +169,43 @@ jobs:
           gh release create "$GITHUB_REF_NAME" LPictureDesigner-Windows-x64.zip LPictureDesigner-Windows-x64.zip.sha256 \
             --verify-tag --prerelease --title "Windows x64 ${GITHUB_REF_NAME#windows-}" \
             --notes '适用于 Windows 10 / 11 x64。请完整解压 ZIP，运行 LPictureDesigner.exe。需要 [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/)，无需 Node.js。支持本地工作区、素材与字体、HTML 预览和 PNG 导出。实验 JavaScript 默认关闭，只对可信文档开启。试用版未做代码签名。'
+
+  agent:
+    if: "!startsWith(github.ref, 'refs/tags/')"
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-2022]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm pack:cli
+      - name: Test offline npm installation
+        if: runner.os == 'Linux'
+        run: |
+          npm install -g --offline --prefix "$RUNNER_TEMP/lpd" --cache "$RUNNER_TEMP/empty-cache" ./dist/*.tgz
+          node packages/html-to-png/test/cli.mjs "$RUNNER_TEMP/lpd/bin/lpd"
+      - name: Package and test Windows portable CLI
+        if: runner.os == 'Windows'
+        run: ./packages/html-to-png/portable.ps1
+      - uses: actions/upload-artifact@v4
+        if: runner.os == 'Linux'
+        with:
+          name: agent-cli
+          path: dist/*.tgz
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: runner.os == 'Windows'
+        with:
+          name: agent-windows-x64
+          path: dist/LPictureDesigner-Agent-Windows-x64.zip
+          if-no-files-found: error

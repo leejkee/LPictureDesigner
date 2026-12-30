@@ -15,6 +15,10 @@ Windows 试用版尚未签名。如果电脑缺少 [Microsoft Edge WebView2 运�
 
 [查看所有版本和更新说明](https://github.com/leejkee/LPictureDesigner/releases)
 
+## 让 Agent 帮你制图
+
+使用 Codex 或 Claude Code 时，可以[安装独立的 CLI 和 Skill](docs/agent.md)，让 Agent 按你的描述制作海报、查看预览并交付 PNG 和可编辑项目。Windows 便携工具包自带运行环境，无需安装桌面版。
+
 ## 导出第一张海报
 
 1. 打开应用，点击「暂时跳过」，就能看到内置的「山海之间」海报。
