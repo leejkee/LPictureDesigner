@@ -189,6 +189,22 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm pack:cli
+      - name: Verify repository onboarding in a fresh user directory
+        shell: pwsh
+        run: |
+          $homeDir = Join-Path $env:RUNNER_TEMP 'Agent home'
+          New-Item -ItemType Directory -Path $homeDir | Out-Null
+          $env:HOME = $homeDir
+          $env:USERPROFILE = $homeDir
+          $agent = if ($IsWindows) { 'claude' } else { 'codex' }
+          $folder = if ($IsWindows) { '.claude' } else { '.agents' }
+          npm run setup:agent -- $agent
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $skill = Join-Path $homeDir "$folder/skills/lpicturedesigner/SKILL.md"
+          $cli = Join-Path $homeDir ".lpicturedesigner/$agent/packages/html-to-png/src/cli.ts"
+          if (!(Select-String -LiteralPath $skill -SimpleMatch $cli)) { throw 'Skill missing CLI location' }
+          Set-Location $homeDir
+          node $cli doctor --json
       - name: Test offline npm installation
         if: runner.os == 'Linux'
         run: |

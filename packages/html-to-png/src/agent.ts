@@ -47,6 +47,10 @@ export async function installSkill(agent: string | undefined, dir: string | unde
   if (existsSync(portable)) {
     contents[0] = contents[0].replace('使用 PATH 中的 `lpd`。', '在 PowerShell 中将下文的 `lpd` 替换为 `& \'' + portable.replaceAll("'", "''") + '\'`。')
   }
+  if (existsSync(join(base, 'src/cli.ts'))) {
+    const command = 'node "' + join(base, 'src/cli.ts') + '"'
+    contents[0] = contents[0].replace('使用 PATH 中的 `lpd`。', '下文的 `lpd` 代表 `' + command + '`。')
+  }
   await mkdir(parent, { recursive: true })
   await mkdir(target)
   await mkdir(join(target, 'references'))

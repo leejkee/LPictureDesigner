@@ -4,6 +4,19 @@ LPictureDesigner 是一款离线制图工具，能把你粘贴或导入的 HTML 
 
 它用设备自带的浏览器引擎按 HTML 和 CSS 排版，将画面渲染成 PNG，导出时直接保存你看到的预览图。
 
+## 让 Agent 帮你制图
+
+把仓库链接和制图需求一起发给 **Codex** 或 **Claude Code**。可以直接复制下面的示例。无需手动下载工具包或安装桌面版。
+
+```text
+请按 https://github.com/leejkee/LPictureDesigner 的 README 接入 LPictureDesigner。
+为当前 Agent 安装 Skill，验证 CLI 能出图，然后制作一张 1080 × 1440 的「山野来信」春游海报，交付 PNG 和可编辑项目。
+```
+
+Agent 需要能访问仓库、运行终端命令并写入自己的技能目录。首次安装需要 Node.js 24+、npm 和 Edge、Chrome 或 Chromium。若提示授权，请确认安装位置。当前会话可直接调用 CLI，自动识别新 Skill 可能需要重启 Agent。
+
+[Agent 接入指南](docs/agent.md#自动接入) · 收到接入请求后，Agent 可在仓库根目录运行 `npm run setup:agent -- codex`（Claude Code 将 `codex` 换成 `claude`），然后读取安装好的 Skill，使用返回的 CLI 路径制图。
+
 ## 下载安装
 
 | 系统 | 试用版下载 | 安装方式 |
@@ -14,10 +27,6 @@ LPictureDesigner 是一款离线制图工具，能把你粘贴或导入的 HTML 
 Windows 试用版尚未签名。如果电脑缺少 [Microsoft Edge WebView2 运行时](https://developer.microsoft.com/microsoft-edge/webview2/)，请先安装。
 
 [查看所有版本和更新说明](https://github.com/leejkee/LPictureDesigner/releases)
-
-## 让 Agent 帮你制图
-
-使用 Codex 或 Claude Code 时，可以[安装独立的 CLI 和 Skill](docs/agent.md)，让 Agent 按你的描述制作海报、查看预览并交付 PNG 和可编辑项目。Windows 便携工具包自带运行环境，无需安装桌面版。
 
 ## 导出第一张海报
 
