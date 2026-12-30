@@ -15,6 +15,8 @@ Android 通过系统选择器持久授权本地可写目录。目录被移动、
 
 ## Windows 桌面应用
 
+从 [GitHub Releases](https://github.com/leejkee/LPictureDesigner/releases) 下载 Windows x64 试用版 ZIP 和 SHA-256 文件。试用版未做代码签名。
+
 Windows 10 / 11 x64 需要安装 [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/)。解压完整的 `LPictureDesigner-Windows-x64.zip`，运行目录中的 `LPictureDesigner.exe`。应用使用随包提供的界面和 DLL，运行时无需 Node.js 或本地服务器。
 
 从「项目」打开已有项目目录，或将临时文档另存到空文件夹。项目结构和素材限制与下文 Android 离线项目相同。请使用本机普通目录，项目路径不支持网络共享和目录联接。最近项目和脚本偏好保存在当前 Windows 用户的配置中。系统字体标识仅适用于本机。点击「导出」选择保存位置，写入当前预览的 PNG。只对可信文档开启实验脚本。
@@ -31,11 +33,13 @@ pnpm test:windows
 
 可执行文件位于 `native/windows/build/Release/`，便携包位于 `native/windows/build/LPictureDesigner-Windows-x64.zip`。测试需要交互式桌面，会打开应用窗口，使用独立 WebView2 配置和临时项目，结束时移除测试项目的注册表标识。
 
+推送到 main、提交拉取请求或手动运行 CI 时，Windows 任务会构建便携包，解压后运行 WebView2 自动化测试，并保存 `windows-x64` 构建产物。推送 `windows-v*-test.*` 标签（例如 `windows-v0.2.0-test.1`）会在共享检查和 Windows 测试通过后，将同一份 ZIP 和 SHA-256 文件发布为 GitHub 预发布版。两端分别使用独立的发布标签。
+
 ## Android 测试包
 
 在 [GitHub Releases](https://github.com/leejkee/LPictureDesigner/releases) 选择测试版本，下载 `LPictureDesigner-debug.apk`。同页提供 SHA-256 校验文件。从 v0.1.0-test.2 起，安装 APK 即可离线使用，无需电脑、USB 或网络。调试签名可能随构建更换，若签名冲突，需卸载旧测试包再安装。
 
-推送到 main、创建或更新拉取请求、手动运行 Android CI 时，工作流构建调试 APK，保存为 `android-debug` 构建产物。发布测试版时，从目标提交创建并推送一个新标签，例如 `v0.1.0-test.2`。匹配 `v*-test.*` 的标签在检查和构建均通过后自动发布 GitHub 预发布版。
+推送到 main、创建或更新拉取请求、手动运行 Desktop and Android CI 时，工作流构建调试 APK，保存为 `android-debug` 构建产物。发布测试版时，从目标提交创建并推送一个新标签，例如 `v0.1.0-test.2`。匹配 `v*-test.*` 的 Android 标签在检查和构建均通过后自动发布 GitHub 预发布版。
 
 ## 浏览器开发与 CLI 调试
 

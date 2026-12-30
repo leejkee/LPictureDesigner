@@ -1,9 +1,9 @@
-name: Android CI
+name: Desktop and Android CI
 
 on:
   push:
     branches: [main]
-    tags: ["v*-test.*"]
+    tags: ["v*-test.*", "windows-v*-test.*"]
   pull_request:
   workflow_dispatch:
 
@@ -30,6 +30,7 @@ jobs:
           LPD_BROWSER: /usr/bin/google-chrome
 
   android:
+    if: "!startsWith(github.ref, 'refs/tags/windows-v')"
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -98,3 +99,73 @@ jobs:
           gh release create "$GITHUB_REF_NAME" LPictureDesigner-debug.apk LPictureDesigner-debug.apk.sha256 \
             --verify-tag --prerelease --title "Android $GITHUB_REF_NAME" \
             --notes 'Android 12 及以上测试包。安装 APK 即可离线预览。实验 JS 默认开启，请仅使用可信 HTML。可从顶部齿轮进入设置关闭。Android 12 模拟器上观察到 50vw 边界有 1 像素偏差。支持本地项目、图片和字体、可调画布、透明长图及 PNG 导出。新建项目时会在工作区中创建同名文件夹，另存为仍需空目录。临时文档仅保存在内存中。调试签名可能变化，若提示签名冲突，请卸载旧测试包后安装。'
+
+  windows:
+    if: "!startsWith(github.ref, 'refs/tags/v')"
+    runs-on: windows-2022
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Build Windows x64 portable ZIP
+        run: pnpm build:windows
+      - name: Ensure WebView2 Runtime is available
+        shell: pwsh
+        run: |
+          $runtime = "${env:ProgramFiles(x86)}\Microsoft\EdgeWebView\Application\*\msedgewebview2.exe"
+          if (!(Test-Path $runtime)) {
+            $installer = Join-Path $env:RUNNER_TEMP 'MicrosoftEdgeWebview2Setup.exe'
+            Invoke-WebRequest 'https://go.microsoft.com/fwlink/p/?LinkId=2124703' -OutFile $installer
+            $signature = Get-AuthenticodeSignature $installer
+            if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.Subject -notmatch 'O=Microsoft Corporation,') {
+              throw 'Invalid WebView2 installer signature'
+            }
+            $install = Start-Process $installer -ArgumentList '/silent','/install' -Wait -PassThru
+            if ($install.ExitCode -ne 0) { throw "WebView2 installation failed ($($install.ExitCode))" }
+          }
+      - name: Test the extracted application and checksum the archive
+        shell: pwsh
+        run: |
+          $zip = Get-Item native/windows/build/LPictureDesigner-Windows-x64.zip
+          $dest = Join-Path $env:RUNNER_TEMP 'Portable test'
+          Expand-Archive -LiteralPath $zip.FullName -DestinationPath $dest
+          $app = Join-Path $dest $zip.BaseName
+          foreach ($file in 'LPictureDesigner.exe','LPictureNative.dll','gui/index.html','frame.html','licenses/json-license.txt','licenses/WebView2/LICENSE.txt') {
+            if (!(Test-Path (Join-Path $app $file) -PathType Leaf)) { throw "Missing package file: $file" }
+          }
+          pnpm test:windows (Join-Path $app 'LPictureDesigner.exe')
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $hash = (Get-FileHash $zip.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+          Set-Content -LiteralPath "$($zip.FullName).sha256" -Value "$hash  $($zip.Name)" -Encoding ascii
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-x64
+          path: native/windows/build/LPictureDesigner-Windows-x64.zip*
+          if-no-files-found: error
+
+  publish-windows:
+    needs: [check, windows]
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/windows-v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows-x64
+      - name: Publish Windows trial build
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          sha256sum -c LPictureDesigner-Windows-x64.zip.sha256
+          gh release create "$GITHUB_REF_NAME" LPictureDesigner-Windows-x64.zip LPictureDesigner-Windows-x64.zip.sha256 \
+            --verify-tag --prerelease --title "Windows x64 ${GITHUB_REF_NAME#windows-}" \
+            --notes '适用于 Windows 10 / 11 x64。请完整解压 ZIP，运行 LPictureDesigner.exe。需要 [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/)，无需 Node.js。支持本地工作区、素材与字体、HTML 预览和 PNG 导出。实验 JavaScript 默认关闭，只对可信文档开启。试用版未做代码签名。'
