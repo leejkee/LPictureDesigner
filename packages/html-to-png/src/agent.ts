@@ -8,8 +8,8 @@ import { chromium } from 'playwright-core'
 import { browserOptions } from './chromium.ts'
 
 export async function doctor() {
-  const browser = await chromium.launch(browserOptions()).catch(() => {
-    throw new Error('无法启动浏览器，请安装 Chrome、Edge 或 Chromium，或设置 LPD_BROWSER 为可执行文件路径')
+  const browser = await chromium.launch(browserOptions()).catch((cause: Error) => {
+    throw new Error('无法启动浏览器，请安装 Chrome、Edge 或 Chromium，或设置 LPD_BROWSER 为可执行文件路径。' + cause.message.slice(0, 1500))
   })
   try {
     return { node: process.version, browser: browser.version(), platform: process.platform }
@@ -46,6 +46,10 @@ export async function installSkill(agent: string | undefined, dir: string | unde
   const portable = join(base, 'lpd.cmd')
   if (existsSync(portable)) {
     contents[0] = contents[0].replace('使用 PATH 中的 `lpd`。', '在 PowerShell 中将下文的 `lpd` 替换为 `& \'' + portable.replaceAll("'", "''") + '\'`。')
+  }
+  if (existsSync(join(base, 'src/cli.ts'))) {
+    const command = 'node "' + join(base, 'src/cli.ts') + '"'
+    contents[0] = contents[0].replace('使用 PATH 中的 `lpd`。', '下文的 `lpd` 代表 `' + command + '`。')
   }
   await mkdir(parent, { recursive: true })
   await mkdir(target)

@@ -81,5 +81,5 @@
 ### 外部 Agent 工具
 
 - packages/html-to-png 的 CLI 入口沿用 Chromium 适配器。local-project 在 Node.js 侧限制项目路径和文件大小，校验和渲染复用同一个资源解析函数。原有 pnpm png 调用保留。
-- skills/lpicturedesigner 提供 SKILL.md、项目规范和视觉复核说明。由外部 Agent 直接编辑项目并读取输出。安装命令只写入新技能目录，不改 PATH、模型或应用设置。
+- skills/lpicturedesigner 提供 SKILL.md、项目规范和视觉复核说明。由外部 Agent 直接编辑项目并读取输出。skill install 只写入新技能目录。仓库接入入口 npm run setup:agent 还在用户目录保存独立的 CLI 与生产依赖，通过实际 PNG 验证后再写入 Skill。两种方式均不改 PATH、模型或应用设置。
 - pnpm pack:cli 将 TypeScript 编译为 JavaScript，按锁文件实际安装的依赖制作可离线安装的 npm 包。Windows 工具包另附 Node.js 及许可证，使用系统浏览器。CI 在仓库之外运行安装测试。

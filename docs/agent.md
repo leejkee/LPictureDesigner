@@ -2,6 +2,42 @@
 
 工具包包含 lpd 命令和 LPictureDesigner Skill。Agent 可以直接编辑项目文件，运行命令检查和渲染，再查看 PNG 调整设计。桌面应用可选，适合之后手动编辑。渲染需要 Edge、Chrome 或 Chromium。仅有 WebView2 运行时还不够。
 
+## 自动接入
+
+以下步骤由收到仓库链接和安装请求的 Agent 执行。只浏览仓库时无需安装。请在实际执行制图的环境中操作，云端安装不会同步到用户电脑。
+
+1. 确认当前是 Codex 还是 Claude Code。检查下文对应的 Skill 目录。若已有 SKILL.md，先阅读，用其记录的命令运行 `doctor --json`，成功即可直接制图。不要覆盖用户已有的 Skill。
+2. 确认有 Node.js 24+、npm、Git 和可启动的 Edge、Chrome 或 Chromium。如果浏览器没有被识别，设置 `LPD_BROWSER` 为其可执行文件路径。缺少运行环境时说明缺项，按用户授权处理。Windows 也可使用下方自带 Node.js 的便携包。
+3. 将仓库克隆到新的临时目录，或复用已有的可信仓库副本。在仓库根目录只运行对应 Agent 的一条安装命令。首次安装需要访问 npm。无需预装 pnpm、修改 PATH 或使用管理员权限。
+
+```sh
+git clone --depth 1 https://github.com/leejkee/LPictureDesigner.git
+cd LPictureDesigner
+```
+
+| 当前 Agent | 安装命令 | 安装后的 Skill |
+| --- | --- | --- |
+| Codex | `npm run setup:agent -- codex` | `~/.agents/skills/lpicturedesigner/SKILL.md` |
+| Claude Code | `npm run setup:agent -- claude` | `~/.claude/skills/lpicturedesigner/SKILL.md` |
+
+4. 命令将独立的 CLI 和锁定版本的依赖装到 `~/.lpicturedesigner/<agent>/`，检查浏览器，创建并校验临时项目，实际渲染一张 320 × 240 的 PNG。通过后才安装 Skill。检查退出码及最后一行 JSON 中的 `success`、`cli`、`skill` 和 `verified`。如失败请报告具体原因，不要声称已接入。
+5. 当前会话立即阅读返回的 skill 目录中的 SKILL.md 和相关参考文件。回到用户工作目录，将下列 `<cli>` 替换为 JSON 中的 cli 绝对路径，保留引号。无需等待重启或依赖全局 lpd 命令。
+
+```sh
+node "<cli>" init poster --width 1080 --height 1440 --json
+```
+
+按用户要求在新目录中编辑 HTML 和 CSS，再运行以下命令。已有同名项目时换一个目录名，避免覆盖。只有接入请求时，内置验证已足够，无需创建额外作品。
+
+```sh
+node "<cli>" validate poster --json
+node "<cli>" render poster -o poster.png --json
+```
+
+查看生成的 PNG，检查排版后交付成品和项目目录。若无法看图，请明确说明。告知用户安装位置和验证结果。后续调用复用 Skill 记录的路径。卸载时移走对应的 Skill 目录及 `~/.lpicturedesigner/<agent>/`。以下手动方式无需重复执行。
+
+## 手动下载工具包
+
 登录 GitHub，打开[最近成功的主分支构建](https://github.com/leejkee/LPictureDesigner/actions/workflows/check.yml?query=branch%3Amain+is%3Asuccess)，从页面底部的 Artifacts 下载对应工具包。选择包含 Agent 工具的构建。构建产物有保留期限。当前桌面版安装包不包含 CLI。
 
 ## Windows 10 / 11 x64 便携包
