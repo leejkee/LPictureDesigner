@@ -8,8 +8,8 @@ import { chromium } from 'playwright-core'
 import { browserOptions } from './chromium.ts'
 
 export async function doctor() {
-  const browser = await chromium.launch(browserOptions()).catch(() => {
-    throw new Error('无法启动浏览器，请安装 Chrome、Edge 或 Chromium，或设置 LPD_BROWSER 为可执行文件路径')
+  const browser = await chromium.launch(browserOptions()).catch((cause: Error) => {
+    throw new Error('无法启动浏览器，请安装 Chrome、Edge 或 Chromium，或设置 LPD_BROWSER 为可执行文件路径。' + cause.message.slice(0, 1500))
   })
   try {
     return { node: process.version, browser: browser.version(), platform: process.platform }

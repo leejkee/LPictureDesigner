@@ -2,14 +2,14 @@
 import { execFileSync } from 'node:child_process'
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { homedir, tmpdir } from 'node:os'
-import { join, resolve } from 'node:path'
+import { dirname, join, resolve } from 'node:path'
 
 const agent = process.argv[2]
 if (!['codex', 'claude'].includes(agent) || process.argv.length !== 3)
   throw new Error('npm run setup:agent -- codex 或 npm run setup:agent -- claude')
 if (Number(process.versions.node.split('.')[0]) < 24) throw new Error('需要 Node.js 24 或更高版本')
 const root = resolve(import.meta.dirname, '..')
-const home = homedir()
+const home = resolve(process.env.LPD_AGENT_HOME || homedir())
 const skill = join(home, agent === 'codex' ? '.agents' : '.claude', 'skills/lpicturedesigner')
 const install = join(home, '.lpicturedesigner', agent)
 const pkg = 'packages/html-to-png'
@@ -48,7 +48,7 @@ try {
   const bytes = readFileSync(png.output)
   if (bytes.readUInt32BE(0) !== 0x89504e47 || bytes.readUInt32BE(16) !== 320 || bytes.readUInt32BE(20) !== 240)
     throw new Error('PNG 验证失败')
-  if (!installed) run('skill', 'install', '--agent', agent)
+  if (!installed) run('skill', 'install', '--dir', dirname(skill))
   console.log(JSON.stringify({ success: true, reused: installed, browser, cli, skill, verified: '320x240 PNG' }))
 } catch (error) {
   if (created) rmSync(install, { recursive: true, force: true })
